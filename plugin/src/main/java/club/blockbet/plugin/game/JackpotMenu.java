@@ -84,7 +84,7 @@ public final class JackpotMenu extends Menu {
                 inv.setItem(ENTRY_SLOTS[i], head);
             } else inv.setItem(ENTRY_SLOTS[i], Items.filler());
         }
-        if (!v.get("last").isJsonNull()) {
+        if (!(!v.has("last") || v.get("last").isJsonNull())) {
             JsonObject l = v.getAsJsonObject("last");
             inv.setItem(LAST, Items.of(Material.PAPER, Theme.TEXT.text(viewer, "Last winner: ").append(Theme.GOLD.text(viewer, l.get("winner").getAsString())),
                     List.of(Theme.MUTED.text(viewer, "Looted " + Fmt.coins(l.get("payout").getAsLong()) + " from a " + Fmt.coins(l.get("pot").getAsLong()) + " chest"),

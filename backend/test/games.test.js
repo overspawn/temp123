@@ -96,6 +96,7 @@ test('jackpot: countdown, weighted winner, house cut, refund when alone, coins c
   const db = openDb(); const a = player(db, 'ja'), b = player(db, 'jb'), c = player(db, 'jc');
   const t = 1_000_000;
   joinJackpot(db, a.id, 3000, t);
+  assert.strictEqual(JSON.parse(JSON.stringify(jackpotView(db, t))).last, null); // sent as null, never left out
   assert.equal(jackpotView(db, t).round.endsInMs, null); // waits for a second player
   joinJackpot(db, b.id, 1000, t + 10);
   joinJackpot(db, a.id, 1000, t + 20); // same player adds more

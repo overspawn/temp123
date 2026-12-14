@@ -30,7 +30,7 @@ public final class JackpotWatcher {
         Player any = Bukkit.getOnlinePlayers().stream().findFirst().orElse(null);
         if (any == null) return;
         plugin.api().then(plugin.api().get(any, "/jackpot"), v -> {
-            if (v.get("last").isJsonNull()) return;
+            if ((!v.has("last") || v.get("last").isJsonNull())) { lastSeen = 0; return; } // no round drawn yet: the first one must still be announced
             JsonObject l = v.getAsJsonObject("last");
             long id = l.get("id").getAsLong();
             if (lastSeen < 0) { lastSeen = id; return; }
