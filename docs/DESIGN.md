@@ -33,7 +33,7 @@ is removed or the server restarts.
 - **Jackpot** pedestals each have their own pot (`jackpot_rounds.station`).
 - **Plinko** is a one-shot bet (menu or board): 8 bounces, each `roll(seed, client, nonce, i+1) >= 0.5` = right; bin = number
   of rights. Multiplier tables per risk are fitted to just under 96% RTP (`games/plinko.js`, checked in `plinko.test.js`).
-- **Payout rounding:** every multiplier payout goes through `payoutAt(wager, m)` (exact integer math), so 100 at 0.29x pays 29,
+- **Payout rounding:** every multiplier payout goes through `payoutAt(wager, m)` (exact integer math), so 100 at 0.29x pays 29 (all amounts here and in the backend are in units of 0.01 coin: 100 units = 1 coin = $1),
   not the 28 that floating point would give.
 - **One game at a time per player** is enforced by the backend, not the plugin: a menu game is refused while the
   player has an open table bet or physical mines round, and the other way round.

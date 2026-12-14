@@ -19,7 +19,8 @@ Paper 26.4 (Java 25). Players can join from 1.8.9 to 26.4 through ViaVersion + V
 - `/leaderboard` (`/lb`) High Scores: All Time / Last Month / Last Week / Last 24 Hours, six boards, podium, pages, your ranks, search by name (`/lb <name>`).
 - `/rewards` (`/vip`) daily reward (after a first deposit), rakeback, tier progress and the tier ladder. Also `/daily`, `/rakeback`.
 - `/settings` pick the stat under your name (wallet, wagered, profit or nothing) and make each stat private.
-- `/deposit` personal ETH address (click to copy on 1.15+, click-to-chat-box on older clients).
+- `/deposit` personal ETH address (click to copy on 1.15+, click-to-chat-box on older clients). 1 coin = $1: a deposit is credited at the ETH/USD price (Chainlink) when it confirms, minimum $10.
+- **Amounts** are coins with 2 decimals. Every game's wager row has -10 -1 ½ x2 +1 +10 (shift-click for x10); click the middle to type an exact bet like `2.50`. In `config.yml` the wager limits, `big-win-profit` and `world-access` are in coins; the backend counts hundredths of a coin (`UNITS_PER_COIN`).
 - `/balance`, `/fair` and `/fair rotate [seed]`, `/terms`, `/selfexclude` (asks for `/selfexclude confirm`).
 - `/bbadmin user|stats|locked` read-only, for the console and UUIDs in `admins` only.
 - Huge-win chat broadcast above `big-win-profit` (net profit). Play reminders every `reminder-minutes`; no play limits.

@@ -66,4 +66,4 @@ Progress: step 1 backend done (HD addresses, watcher, `GET /deposit`). Still nee
 - Boards: Biggest Winners (net profit), Biggest Losers (net loss), Top Wagers (total wagered), Biggest Wins (largest single win), Biggest Losses (largest single loss), Luckiest Wins (highest multiplier).
 - Top 10 as player heads with rank, name and amount (green profit, red loss); paging.
 - "Your ranks" card with your position on all six boards; search by name or `/lb <name>`.
-- Amounts shown in coins.
+- Amounts shown in coins with 2 decimals (1 coin = $1). Bets can be nudged with buttons or typed exactly (e.g. 2.50); the backend counts hundredths of a coin so the odds stay exact.
