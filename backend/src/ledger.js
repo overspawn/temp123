@@ -1,5 +1,6 @@
 import { config } from './config.js';
 import { newSeed } from './fair.js';
+import { deriveAddress } from './hd.js';
 
 const tx = (db, fn) => {
   db.exec('BEGIN IMMEDIATE');
@@ -35,6 +36,17 @@ export function attest(db, userId, termsVersion) {
       .run(termsVersion, userId);
     db.prepare('INSERT INTO attestations (user_id, terms_version) VALUES (?, ?)').run(userId, termsVersion);
   });
+}
+
+// Assign (once) and return the user's personal deposit address. Index = user id.
+export function getDepositAddress(db, user) {
+  if (user.locked_at) throw new Error('account is permanently locked');
+  if (!user.age_verified || user.terms_version !== config.termsVersion)
+    throw new Error('you must confirm you are 18+ and accept the current terms');
+  if (user.deposit_address) return user.deposit_address;
+  const addr = deriveAddress(config.depositXpub, user.id);
+  db.prepare('UPDATE users SET deposit_address = ? WHERE id = ?').run(addr, user.id);
+  return addr;
 }
 
 export const weiToCoins = (wei) =>

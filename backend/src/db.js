@@ -49,6 +49,12 @@ export function openDb(path = ':memory:') {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- Last block fully scanned by the deposit watcher.
+    CREATE TABLE IF NOT EXISTS watcher_state (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      last_block INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS bets (
       id INTEGER PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id),

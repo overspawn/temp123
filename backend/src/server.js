@@ -1,13 +1,14 @@
 import { createServer } from 'node:http';
 import { config } from './config.js';
 import { openDb } from './db.js';
-import { getOrCreateUser, placeBet, attest, lockAccount } from './ledger.js';
+import { getOrCreateUser, placeBet, attest, lockAccount, getDepositAddress } from './ledger.js';
 import { hashSeed } from './fair.js';
+import { startWatcher, makeRpc } from './watcher.js';
 import { coinflip } from './games/coinflip.js';
 
 // The complete public API. There is deliberately no withdraw, transfer, gift or
 // sell route. test/no-withdrawal.test.js fails if one is ever added.
-export const ROUTES = ['GET /balance', 'POST /attest', 'POST /lock', 'POST /bet/coinflip', 'GET /fair'];
+export const ROUTES = ['GET /balance', 'POST /attest', 'GET /deposit', 'POST /lock', 'POST /bet/coinflip', 'GET /fair'];
 
 export function createApp(db) {
   return createServer(async (req, res) => {
@@ -33,6 +34,15 @@ export function createApp(db) {
         attest(db, user.id, termsVersion);
         return send(200, { ok: true, termsVersion });
       }
+      if (route === 'GET /deposit')
+        return send(200, {
+          address: getDepositAddress(db, user),
+          network: 'Ethereum mainnet',
+          coinsPerEth: config.coinsPerEth,
+          minDepositWei: String(config.minDepositWei),
+          confirmations: config.confirmations,
+          note: 'Send ETH from a normal wallet (not a smart contract). Coins are non-refundable and cannot be withdrawn.',
+        });
       if (route === 'POST /lock') {
         let raw = ''; for await (const c of req) raw += c;
         const { reason } = JSON.parse(raw || '{}');
@@ -52,5 +62,8 @@ export function createApp(db) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  createApp(openDb(config.dbPath)).listen(config.port, () => console.log(`BlockBet API on :${config.port}`));
+  const db = openDb(config.dbPath);
+  if (config.rpcUrl) startWatcher(db, makeRpc(config.rpcUrl));
+  else console.warn('RPC_URL not set: deposit watcher disabled');
+  createApp(db).listen(config.port, () => console.log(`BlockBet API on :${config.port}`));
 }

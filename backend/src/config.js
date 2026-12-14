@@ -11,5 +11,10 @@ export const config = {
   minBet: 10,
   maxBet: 100_000,
   houseEdge: 0.04, // coinflip pays (2 * (1 - edge)) on a win
+  // Account-level extended PUBLIC key (xpub) for m/44'/60'/0'/0. The server never holds a private key.
+  depositXpub: process.env.DEPOSIT_XPUB ?? '',
+  rpcUrl: process.env.RPC_URL ?? '',
+  // Ignore dust below this many wei so spam can't create ledger noise.
+  minDepositWei: BigInt(process.env.MIN_DEPOSIT_WEI ?? '1000000000000000'), // 0.001 ETH
   confirmations: Number(process.env.CONFIRMATIONS ?? 12),
 };

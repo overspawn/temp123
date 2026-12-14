@@ -24,6 +24,13 @@ Enforced in code, not just policy:
 4. Sweep collected ETH to cold storage or a multisig on a schedule.
 5. Consider USDC or an L2 for cheaper small deposits. Pin the ETH/USD price at deposit time if you price packs in dollars.
 
+### Deposit setup (implemented in `backend/src/hd.js` and `watcher.js`)
+1. Generate a wallet **offline** (hardware wallet or air-gapped machine). Export only the account-level **xpub** for `m/44'/60'/0'` and set it as `DEPOSIT_XPUB`. Never put the seed or any private key on the server.
+2. Set `RPC_URL` to an Ethereum mainnet RPC (Alchemy, Infura, or your own node). Optionally tune `CONFIRMATIONS` (default 12) and `MIN_DEPOSIT_WEI` (default 0.001 ETH).
+3. `GET /deposit` assigns the user's address (derived from their user id) after they accept the terms. The watcher checks blocks up to head minus confirmations, verifies the receipt succeeded, and credits coins once per tx hash.
+4. Sweep funds from the deposit addresses with the offline key on your own schedule.
+5. Known limitation: only normal wallet-to-address transfers are detected, not ETH sent from smart contracts. Tell players to send from a regular wallet.
+
 ## Before launch (not optional)
 - **Terms of service** stating coins have no cash value, are non-transferable and non-refundable, and are for entertainment only.
 - **18+ gate (self-attestation, no KYC).** The in-game popup calls `POST /attest` with `confirm18: true` and the current `termsVersion`. The server stores the time and version, logs it in `attestations`, and refuses bets until the user has accepted the current terms. Bumping `TERMS_VERSION` forces everyone to re-accept. Note this is a checkbox, not verification: it documents that players agreed but does not stop a minor from clicking it. Consider cheap add-ons: block accounts that report being under 18, and limit deposits for new accounts.

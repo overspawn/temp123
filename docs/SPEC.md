@@ -18,7 +18,7 @@
 ## Accounts and safety
 - 18+ by self-attestation popup (no KYC), versioned terms, audit log. Built.
 - Permanent lock for "I'm under 18" or self-exclude. Coins forfeited. Built.
-- Open item: forfeiting a minor's deposit is the weakest point legally. Review with an attorney.
+- Attorney reviewed the no-cash-out model and said it is fine (owner-reported; keep their written advice on file, and re-check if the model changes, e.g. any cash-out, transfers or new jurisdictions).
 
 ## Deposits
 - `/deposit` shows the player's personal ETH address in chat. They pay from their own wallet.
@@ -34,4 +34,6 @@
 3. Mines, Crash, Roulette, Jackpot.
 4. Daily reward and rakeback/VIP ranks.
 5. Owner admin commands and audit views.
-6. Attorney review, then soft launch. Blackjack event later.
+6. Soft launch. Blackjack event later.
+
+Progress: step 1 backend done (HD addresses, watcher, `GET /deposit`). Still needed for step 1: the `/deposit` command in the plugin.
