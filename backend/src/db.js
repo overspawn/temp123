@@ -68,5 +68,9 @@ export function openDb(path = ':memory:') {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+  // Add columns to databases created by older versions.
+  const have = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+  for (const [col, type] of [['deposit_cursor', 'INTEGER'], ['last_balance', 'TEXT']])
+    if (!have.has(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
   return db;
 }

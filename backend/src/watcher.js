@@ -11,52 +11,64 @@ export function makeRpc(url) {
       body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }),
     });
     const j = await r.json();
-    if (j.error) throw new Error(j.error.message);
+    if (j.error) throw new Error(`${method}: ${j.error.message}`);
     return j.result;
   };
 }
 
 const hex = (n) => '0x' + n.toString(16);
 
-// Scan finalized blocks (head - confirmations) for plain ETH transfers to known deposit
-// addresses and credit them. Safe to call repeatedly; creditDeposit is idempotent.
-// Limitation: only top-level transfers are seen. ETH sent from a contract (internal
-// transactions) is not detected; the /deposit text tells players to use a normal wallet.
-export async function scan(db, rpc, { batch = 50 } = {}) {
-  const head = parseInt(await rpc('eth_blockNumber'), 16);
-  const safe = head - config.confirmations;
-  let state = db.prepare('SELECT last_block FROM watcher_state WHERE id = 1').get();
-  if (!state) {
-    db.prepare('INSERT INTO watcher_state (id,last_block) VALUES (1,?)').run(safe);
-    return { scanned: 0, credited: 0 };
-  }
-  const to = Math.min(safe, state.last_block + batch);
-  if (to <= state.last_block) return { scanned: 0, credited: 0 };
-
-  const owners = new Map(
-    db.prepare('SELECT id, deposit_address FROM users WHERE deposit_address IS NOT NULL').all()
-      .map((u) => [u.deposit_address.toLowerCase(), u.id]),
-  );
-  let credited = 0;
-  for (let b = state.last_block + 1; b <= to; b++) {
-    const block = await rpc('eth_getBlockByNumber', [hex(b), true]);
-    for (const t of block?.transactions ?? []) {
-      const userId = t.to && owners.get(t.to.toLowerCase());
-      if (!userId) continue;
-      const wei = BigInt(t.value);
-      if (wei < config.minDepositWei) continue;
-      const receipt = await rpc('eth_getTransactionReceipt', [t.hash]);
-      if (!receipt || receipt.status !== '0x1') continue;
-      if (creditDeposit(db, userId, t.hash, wei)) credited++;
-    }
-    // Advance only after the block is fully processed, so a crash re-scans it.
-    db.prepare('UPDATE watcher_state SET last_block = ? WHERE id = 1').run(b);
-  }
-  return { scanned: to - state.last_block, credited };
+// Every ETH transfer into `address` between two blocks, including *internal* transfers
+// (ETH sent by a contract, e.g. Coinbase and other exchange batch withdrawals).
+// Uses Alchemy's alchemy_getAssetTransfers, so RPC_URL must be an Alchemy URL.
+async function transfersTo(rpc, address, fromBlock, toBlock) {
+  const out = [];
+  let pageKey;
+  do {
+    const r = await rpc('alchemy_getAssetTransfers', [{
+      fromBlock: hex(fromBlock), toBlock: hex(toBlock), toAddress: address,
+      category: ['external', 'internal'], excludeZeroValue: true, maxCount: '0x3e8',
+      ...(pageKey ? { pageKey } : {}),
+    }]);
+    out.push(...r.transfers);
+    pageKey = r.pageKey;
+  } while (pageKey);
+  return out;
 }
 
-export function startWatcher(db, rpc, intervalMs = 15_000) {
-  const tick = () => scan(db, rpc).catch((e) => console.error('watcher:', e.message));
+// For each deposit address: read its balance at the confirmed block (cheap). Only when it
+// changed, fetch the transfers since that address's cursor and credit each one once.
+// Sweeps also change the balance; that just triggers a lookup that finds nothing new.
+export async function scan(db, rpc) {
+  const head = parseInt(await rpc('eth_blockNumber'), 16);
+  const safe = head - config.confirmations;
+  const users = db.prepare('SELECT id, deposit_address, deposit_cursor, last_balance FROM users WHERE deposit_address IS NOT NULL').all();
+  let credited = 0, checked = 0;
+  for (const u of users) {
+    const balance = BigInt(await rpc('eth_getBalance', [u.deposit_address, hex(safe)])).toString();
+    if (u.deposit_cursor != null && u.deposit_cursor >= safe) continue;
+    if (u.deposit_cursor != null && balance === u.last_balance) continue;
+    const from = u.deposit_cursor != null ? u.deposit_cursor + 1
+      : config.watcherStartBlock ?? Math.max(0, safe - config.lookbackBlocks);
+    checked++;
+    const receipts = new Map();
+    for (const t of await transfersTo(rpc, u.deposit_address, from, safe)) {
+      if (t.asset && t.asset !== 'ETH') continue;
+      const wei = BigInt(t.rawContract?.value ?? '0x0');
+      if (wei < config.minDepositWei) continue;
+      if (!receipts.has(t.hash)) receipts.set(t.hash, await rpc('eth_getTransactionReceipt', [t.hash]));
+      if (receipts.get(t.hash)?.status !== '0x1') continue;
+      if (creditDeposit(db, u.id, t.uniqueId ?? `${t.hash}:${t.category}`, wei, t.hash)) credited++;
+    }
+    db.prepare('UPDATE users SET deposit_cursor = ?, last_balance = ? WHERE id = ?').run(safe, balance, u.id);
+  }
+  return { checked, credited };
+}
+
+export function startWatcher(db, rpc, intervalMs = 20_000) {
+  const tick = () => scan(db, rpc)
+    .then((r) => { if (r.credited) console.log(`watcher: credited ${r.credited} deposit(s)`); })
+    .catch((e) => console.error('watcher:', e.message));
   tick();
   return setInterval(tick, intervalMs);
 }

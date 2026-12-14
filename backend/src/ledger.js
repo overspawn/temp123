@@ -53,9 +53,13 @@ export const weiToCoins = (wei) =>
   Number((BigInt(wei) * BigInt(config.coinsPerEth)) / 10n ** 18n);
 
 // Credit a confirmed on-chain deposit exactly once. Returns coins credited, or 0 if seen.
-export function creditDeposit(db, userId, txHash, wei) {
+// key: a unique id per transfer (one transaction can contain several internal transfers).
+// legacyHash: the plain tx hash, so deposits recorded by older versions are not re-credited.
+export function creditDeposit(db, userId, key, wei, legacyHash = null) {
+  const txHash = key;
   return tx(db, () => {
     if (db.prepare('SELECT 1 FROM deposits WHERE tx_hash = ?').get(txHash)) return 0;
+    if (legacyHash && legacyHash !== key && db.prepare('SELECT 1 FROM deposits WHERE tx_hash = ?').get(legacyHash)) return 0;
     // Deposits to a locked account are recorded (so they are visible for review and not
     // reprocessed) but credit nothing.
     if (db.prepare('SELECT locked_at FROM users WHERE id = ?').get(userId).locked_at) {

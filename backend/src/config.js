@@ -16,5 +16,9 @@ export const config = {
   rpcUrl: process.env.RPC_URL ?? '',
   // Ignore dust below this many wei so spam can't create ledger noise.
   minDepositWei: BigInt(process.env.MIN_DEPOSIT_WEI ?? '1000000000000000'), // 0.001 ETH
+  // How far back to look the first time an address is checked (~7 days of blocks).
+  // Override with WATCHER_START_BLOCK to rescan from a specific block.
+  lookbackBlocks: Number(process.env.LOOKBACK_BLOCKS ?? 50_000),
+  watcherStartBlock: process.env.WATCHER_START_BLOCK ? Number(process.env.WATCHER_START_BLOCK) : null,
   confirmations: Number(process.env.CONFIRMATIONS ?? 12),
 };

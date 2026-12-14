@@ -42,7 +42,7 @@ export function createApp(db) {
           coinsPerEth: config.coinsPerEth,
           minDepositWei: String(config.minDepositWei),
           confirmations: config.confirmations,
-          note: 'Send ETH from a normal wallet (not a smart contract). Coins are non-refundable and cannot be withdrawn.',
+          note: 'Send ETH on Ethereum mainnet only (exchanges like Coinbase are fine). Coins are non-refundable and cannot be withdrawn.',
         });
       if (route === 'POST /lock') {
         let raw = ''; for await (const c of req) raw += c;

@@ -27,9 +27,9 @@ Enforced in code, not just policy:
 ### Deposit setup (implemented in `backend/src/hd.js` and `watcher.js`)
 1. Generate a wallet **offline** (hardware wallet or air-gapped machine). Export only the account-level **xpub** for `m/44'/60'/0'` and set it as `DEPOSIT_XPUB`. Never put the seed or any private key on the server.
 2. Set `RPC_URL` to an Ethereum mainnet RPC (Alchemy, Infura, or your own node). Optionally tune `CONFIRMATIONS` (default 12) and `MIN_DEPOSIT_WEI` (default 0.001 ETH).
-3. `GET /deposit` assigns the user's address (derived from their user id) after they accept the terms. The watcher checks blocks up to head minus confirmations, verifies the receipt succeeded, and credits coins once per tx hash.
+3. `GET /deposit` assigns the user's address (derived from their user id) after they accept the terms. Every ~20s the watcher reads each address's balance at head minus confirmations; when it changed, it asks Alchemy (`alchemy_getAssetTransfers`) for all ETH transfers into that address, **including internal transfers from contracts** (Coinbase and most exchanges send this way), checks the transaction succeeded, and credits each transfer once.
 4. Sweep funds with `backend/scripts/sweep.js`. It defaults to a dry run. With `--send` it asks you to confirm the safe address and type the deposit seed (hidden, never stored), checks the seed against every address, then moves each balance minus gas to `SAFE_ADDRESS`.
-5. Known limitation: only normal wallet-to-address transfers are detected, not ETH sent from smart contracts. Tell players to send from a regular wallet.
+5. `RPC_URL` must be an **Alchemy** Ethereum mainnet URL (the transfers API is Alchemy-specific). The first check of an address looks back `LOOKBACK_BLOCKS` (default 50,000, about 7 days); set `WATCHER_START_BLOCK` to rescan from a specific block.
 
 ## Before launch (not optional)
 - **Terms of service** stating coins have no cash value, are non-transferable and non-refundable, and are for entertainment only.
