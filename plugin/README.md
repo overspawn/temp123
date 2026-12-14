@@ -14,9 +14,10 @@ Paper 26.4 (Java 25). Players can join from 1.8.9 to 26.4 through ViaVersion + V
 - Colors: exact hex on 1.16+, hand-picked classic colors on older clients. Menu items only use blocks that exist back to 1.8.
 
 ## Build
-Needs a Java 25 JDK. From this folder:
+Needs a Java 25 JDK (no Maven install needed). From this folder:
 ```
-mvn package
+mvnw.cmd package      (Windows)
+./mvnw package        (Mac/Linux)
 ```
 The jar is `target/BlockBet.jar`.
 
