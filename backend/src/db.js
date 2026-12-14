@@ -12,6 +12,8 @@ export function openDb(path = ':memory:') {
       balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
       age_verified INTEGER NOT NULL DEFAULT 0,
       attested_at TEXT,
+      locked_at TEXT,
+      lock_reason TEXT,
       terms_version TEXT,
       deposit_address TEXT UNIQUE,
       server_seed TEXT NOT NULL,

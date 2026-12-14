@@ -17,7 +17,18 @@ export function getOrCreateUser(db, mcUuid) {
 
 // Self-attestation: the player confirms in the in-game popup that they are 18+ and
 // accept the terms. We store the version and time. No ID check is performed.
+// Permanent self-exclusion / "I'm under 18" report. Irreversible by design: the
+// account can never bet, deposit or re-attest, and any remaining coins are forfeited
+// (they stay frozen on the row; they were never redeemable anyway).
+export function lockAccount(db, userId, reason) {
+  if (!['under18', 'self_exclude'].includes(reason)) throw new Error('invalid reason');
+  db.prepare("UPDATE users SET locked_at = COALESCE(locked_at, datetime('now')), lock_reason = COALESCE(lock_reason, ?) WHERE id = ?")
+    .run(reason, userId);
+}
+
 export function attest(db, userId, termsVersion) {
+  if (db.prepare('SELECT locked_at FROM users WHERE id = ?').get(userId).locked_at)
+    throw new Error('account is permanently locked');
   if (termsVersion !== config.termsVersion) throw new Error('outdated terms version');
   tx(db, () => {
     db.prepare("UPDATE users SET age_verified = 1, attested_at = datetime('now'), terms_version = ? WHERE id = ?")
@@ -33,6 +44,12 @@ export const weiToCoins = (wei) =>
 export function creditDeposit(db, userId, txHash, wei) {
   return tx(db, () => {
     if (db.prepare('SELECT 1 FROM deposits WHERE tx_hash = ?').get(txHash)) return 0;
+    // Deposits to a locked account are recorded (so they are visible for review and not
+    // reprocessed) but credit nothing.
+    if (db.prepare('SELECT locked_at FROM users WHERE id = ?').get(userId).locked_at) {
+      db.prepare('INSERT INTO deposits (tx_hash,user_id,wei,coins) VALUES (?,?,?,0)').run(txHash, userId, String(wei));
+      return 0;
+    }
     const coins = weiToCoins(wei);
     if (coins <= 0) return 0;
     db.prepare('INSERT INTO deposits (tx_hash,user_id,wei,coins) VALUES (?,?,?,?)')
@@ -51,6 +68,7 @@ export function placeBet(db, userId, game, wager, play, hashSeed) {
     throw new Error(`wager must be an integer between ${config.minBet} and ${config.maxBet}`);
   return tx(db, () => {
     const u = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+    if (u.locked_at) throw new Error('account is permanently locked');
     if (!u.age_verified || u.terms_version !== config.termsVersion)
       throw new Error('you must confirm you are 18+ and accept the current terms');
     if (u.balance < wager) throw new Error('insufficient balance');

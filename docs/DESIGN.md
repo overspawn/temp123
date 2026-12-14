@@ -31,6 +31,7 @@ Enforced in code, not just policy:
 - **Short consult with a gambling attorney** on the no-cash-out model in your target countries.
 - **Mojang rules.** Re-read the current EULA and commercial usage guidelines for paid randomized mechanics. If they conflict, consider running the games on the website and keeping Minecraft as a lobby, or dropping the Minecraft branding.
 - **Prevent secondary markets.** Players will try to sell coins or accounts on Discord. Ban it in the terms, detect and punish it, and never add a way to move coins between players.
+- **Permanent lock.** `POST /lock` with reason `under18` or `self_exclude` locks the account forever: no bets, no re-attesting, later deposits are recorded but credit nothing. Remaining coins are forfeited (decision: no refunds). Expose it in the plugin as `/selfexclude` and an "I'm under 18" button on the popup. Be aware that forfeiting a minor's paid deposit is the hardest part of this model to defend; revisit with your attorney.
 - **Responsible-play tools:** deposit limits, cooldowns, self-exclusion.
 - **Replace the shared `PLUGIN_KEY`** with real per-server auth, add rate limits, and put the API behind HTTPS.
 

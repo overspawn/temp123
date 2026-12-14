@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../src/db.js';
-import { getOrCreateUser, creditDeposit, placeBet, attest } from '../src/ledger.js';
+import { getOrCreateUser, creditDeposit, placeBet, attest, lockAccount } from '../src/ledger.js';
 import { coinflip } from '../src/games/coinflip.js';
 import { hashSeed, roll } from '../src/fair.js';
 import { config } from '../src/config.js';
@@ -64,4 +64,21 @@ test('house edge is roughly 4% over many flips', () => {
   }
   const rtp = paid / wagered;
   assert.ok(rtp > 0.92 && rtp < 1.0, `rtp ${rtp}`);
+});
+
+test('locked accounts cannot bet, re-attest or receive deposits, and lock is permanent', () => {
+  const db = openDb();
+  const u = getOrCreateUser(db, 'uuid-6');
+  attest(db, u.id, config.termsVersion);
+  creditDeposit(db, u.id, '0xa', ONE_ETH / 100n);
+  lockAccount(db, u.id, 'under18');
+  lockAccount(db, u.id, 'self_exclude'); // second call must not change the reason
+  const row = db.prepare('SELECT * FROM users WHERE id=?').get(u.id);
+  assert.equal(row.lock_reason, 'under18');
+  assert.throws(() => placeBet(db, u.id, 'coinflip', 100, coinflip('heads', 100), hashSeed), /locked/);
+  assert.throws(() => attest(db, u.id, config.termsVersion), /locked/);
+  assert.equal(creditDeposit(db, u.id, '0xb', ONE_ETH / 100n), 0);
+  assert.equal(db.prepare('SELECT balance FROM users WHERE id=?').get(u.id).balance, 10_000);
+  assert.equal(db.prepare('SELECT coins FROM deposits WHERE tx_hash=?').get('0xb').coins, 0);
+  assert.throws(() => lockAccount(db, u.id, 'bogus'), /invalid/);
 });
