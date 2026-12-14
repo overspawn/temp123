@@ -28,7 +28,7 @@ Enforced in code, not just policy:
 1. Generate a wallet **offline** (hardware wallet or air-gapped machine). Export only the account-level **xpub** for `m/44'/60'/0'` and set it as `DEPOSIT_XPUB`. Never put the seed or any private key on the server.
 2. Set `RPC_URL` to an Ethereum mainnet RPC (Alchemy, Infura, or your own node). Optionally tune `CONFIRMATIONS` (default 12) and `MIN_DEPOSIT_WEI` (default 0.001 ETH).
 3. `GET /deposit` assigns the user's address (derived from their user id) after they accept the terms. The watcher checks blocks up to head minus confirmations, verifies the receipt succeeded, and credits coins once per tx hash.
-4. Sweep funds from the deposit addresses with the offline key on your own schedule.
+4. Sweep funds with `backend/scripts/sweep.js`. It defaults to a dry run. With `--send` it asks you to confirm the safe address and type the deposit seed (hidden, never stored), checks the seed against every address, then moves each balance minus gas to `SAFE_ADDRESS`.
 5. Known limitation: only normal wallet-to-address transfers are detected, not ETH sent from smart contracts. Tell players to send from a regular wallet.
 
 ## Before launch (not optional)
