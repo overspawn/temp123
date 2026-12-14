@@ -38,6 +38,15 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
                 else Theme.send(p, Theme.WIN.text(p, "Placed " + type + " station ").append(Theme.ACCENT.text(p, id))
                         .append(Theme.MUTED.text(p, ". It faces you; players stand where you are.")));
             }
+            case "row" -> {
+                if (a.length < 3 || !Stations.TYPES.contains(a[1].toLowerCase()) || !a[2].matches("\\d{1,2}")) { usage(p); return true; }
+                String type = a[1].toLowerCase();
+                int count = Integer.parseInt(a[2]);
+                if (count < 1 || count > 12) { Theme.send(p, Theme.LOSS.text(p, "A row holds 1 to 12 stations.")); return true; }
+                List<String> ids = st.placeRow(p, type, count, err -> Theme.send(p, Theme.LOSS.text(p, "Stopped: " + err + ".")));
+                if (!ids.isEmpty()) Theme.send(p, Theme.WIN.text(p, "Placed " + ids.size() + " " + type + " stations to your right: ")
+                        .append(Theme.ACCENT.text(p, String.join(", ", ids))));
+            }
             case "remove", "rebuild" -> {
                 Station target = a.length > 1 ? st.get(a[1].toLowerCase()) : st.nearest(p, 12);
                 if (target == null) { Theme.send(p, Theme.LOSS.text(p, a.length > 1 ? "No station called " + a[1] + "." : "No station within 12 blocks.")); return true; }
@@ -66,6 +75,7 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
     private void usage(Player p) {
         Theme.send(p, Theme.TEXT.text(p, "Physical stations"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation place <coinflip|roulette|crash|mines|jackpot|plinko> [id]  builds it in front of you"));
+        p.sendMessage(Theme.MUTED.text(p, "  /bbstation row <type> <count>  builds a row of them, going to your right"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation remove [id]   (nearest if no id)"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation rebuild [id]  repairs the blocks"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation list"));
@@ -73,8 +83,9 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(@NotNull CommandSender s, @NotNull Command c, @NotNull String l, String @NotNull [] a) {
-        if (a.length == 1) return List.of("place", "remove", "rebuild", "list");
-        if (a.length == 2 && a[0].equalsIgnoreCase("place")) return Stations.TYPES;
+        if (a.length == 1) return List.of("place", "row", "remove", "rebuild", "list");
+        if (a.length == 2 && (a[0].equalsIgnoreCase("place") || a[0].equalsIgnoreCase("row"))) return Stations.TYPES;
+        if (a.length == 3 && a[0].equalsIgnoreCase("row")) return List.of("3", "10");
         if (a.length == 2 && (a[0].equalsIgnoreCase("remove") || a[0].equalsIgnoreCase("rebuild"))) {
             List<String> ids = new ArrayList<>(); plugin.stations().all().forEach(x -> ids.add(x.id)); return ids;
         }

@@ -74,6 +74,10 @@ public final class Stations implements Listener {
         BlockFace facing = p.getFacing();
         if (facing != BlockFace.NORTH && facing != BlockFace.SOUTH && facing != BlockFace.EAST && facing != BlockFace.WEST) return "face north, south, east or west";
         Location origin = p.getLocation().getBlock().getLocation().add(facing.getModX() * 2, 0, facing.getModZ() * 2);
+        return placeAt(type, id, origin, facing);
+    }
+
+    private String placeAt(String type, String id, Location origin, BlockFace facing) {
         Station s = create(plugin, type, id, origin, facing);
         s.loadFootprint();
         for (Station other : byId.values())
@@ -82,6 +86,26 @@ public final class Stations implements Listener {
         byId.put(id, s);
         save();
         return null;
+    }
+
+    /** Build `count` stations side by side to the player's right, one block apart. Returns the ids placed. */
+    public List<String> placeRow(Player p, String type, int count, java.util.function.Consumer<String> error) {
+        BlockFace facing = p.getFacing();
+        List<String> placed = new ArrayList<>();
+        if (facing != BlockFace.NORTH && facing != BlockFace.SOUTH && facing != BlockFace.EAST && facing != BlockFace.WEST) { error.accept("face north, south, east or west"); return placed; }
+        Location first = p.getLocation().getBlock().getLocation().add(facing.getModX() * 2, 0, facing.getModZ() * 2);
+        Station probe = create(plugin, type, "probe", first, facing);
+        probe.loadFootprint();
+        int[] b = probe.box();
+        int width = (facing == BlockFace.NORTH || facing == BlockFace.SOUTH) ? b[3] - b[0] + 1 : b[5] - b[2] + 1;
+        int rx = -facing.getModZ(), rz = facing.getModX();          // to the player's right
+        for (int i = 0; i < count; i++) {
+            String id = nextId(type);
+            String err = placeAt(type, id, first.clone().add(rx * i * (width + 1), 0, rz * i * (width + 1)), facing);
+            if (err != null) { error.accept("station " + (i + 1) + ": " + err); break; }
+            placed.add(id);
+        }
+        return placed;
     }
 
     public void remove(Station s) {

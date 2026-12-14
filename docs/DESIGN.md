@@ -31,6 +31,9 @@ is removed or the server restarts.
   and an untaken challenge is refunded after `TABLE_COINFLIP_EXPIRE_SEC` seconds (default 300).
 - **Mines** reuses the normal mines round, marked physical; one player per board.
 - **Jackpot** pedestals each have their own pot (`jackpot_rounds.station`).
+- **Rows**: `/bbstation row <game> <count>` places several stations of one game side by side. Each is a normal
+  station with its own id, so three roulette rings run three independent rounds, and ten mines boards seat ten
+  players. The one-game-at-a-time rule per player is unchanged.
 - **Plinko** is a one-shot bet (menu or board): 8 bounces, each `roll(seed, client, nonce, i+1) >= 0.5` = right; bin = number
   of rights. Multiplier tables per risk are fitted to just under 96% RTP (`games/plinko.js`, checked in `plinko.test.js`).
 - **Payout rounding:** every multiplier payout goes through `payoutAt(wager, m)` (exact integer math), so 100 at 0.29x pays 29,

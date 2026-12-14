@@ -31,6 +31,7 @@ Owners build in-world versions of the games with `/bbstation` (permission `block
 Stand where players should stand, face north, south, east or west, and run:
 ```
 /bbstation place <coinflip|roulette|crash|mines|jackpot|plinko> [id]
+/bbstation row <game> <count>   (1-12 stations side by side to your right, one block apart, ids like mines-1, mines-2...)
 /bbstation remove [id]      (nearest station if no id; any running round still settles on its own)
 /bbstation rebuild [id]     (puts the blocks back after a layout update or griefing)
 /bbstation list
@@ -41,13 +42,13 @@ one block between stations. Station blocks can't be broken, burned, blown up or 
 | Station | How it plays |
 |---|---|
 | Coinflip | A 3x3 coin in a quartz arch between a gold podium and an iron podium. Click a podium to open a challenge; someone else clicks to take the other side. The coin flips edge-on between faces. Player vs player. |
-| Roulette wheel | A standing wheel (about 15 blocks across) with 37 pockets; a quartz ball rolls around it while the gold spokes turn. Click a redstone, emerald or coal pad to bet. The first bet starts a 15 s window; one spin pays everyone at that wheel. |
+| Roulette ring | 37 red, black and emerald pockets laid in a ring on the floor (15 blocks across), numbers floating above, players stand inside. Click any pocket to bet its colour (red/black 2x, green 36x). The first bet starts a 15 s window, then a glowing ball rolls around the pockets and slows to the result; one spin pays everyone at that ring. Several rings run their own rounds side by side. |
 | Crash tower | A 3-wide glass shaft with multiplier marks (1.5x to 10x). Click the launch pad to join (optional auto cash-out). One shared rocket climbs the shaft with a flame trail; click the pad again to cash out before it pops red. |
-| Mineshaft (mines) | A 5x5 stone wall in an oak mineshaft frame. One player per board, others watch. Click stone to mine it, click the gold block to cash out. Leave mid-round and the round waits for you at any mines board. |
+| Mines wall | A 5x5 stone wall between quartz pillars. One player per board, others watch. Click the emerald to start, stone to mine it: safe tiles turn into diamond blocks with a `+GEM! Multiplier: a -> b` chat line; the gold block cashes out. When the round ends the whole wall shows diamonds and TNT for 5 s. Leave mid-round and the round waits for you at any mines board. A row of 10 boards (`/bbstation row mines 10`) lets 10 players play at once while others use `/mines`. |
 | Jackpot dais | A stepped gold dais with the loot chest, a beacon behind it and gilded pillars. Click it to throw coins in. Each dais has its own pot, separate from `/jackpot`. |
 | Plinko board | A 19x14 peg wall. Click the low, medium or high risk pedestal; a gold ball drops from the hopper and bounces into a bin. Many balls can drop at once. |
 
-Builds are large (the roulette wheel needs about 17x16 blocks and 9 blocks of depth; plinko 19x14 and 7 deep), so pick open space.
+Builds are large (the roulette ring needs about 15x16 blocks of floor; plinko 19x14 and 7 deep), so pick open space.
 
 Clicking a station opens a small chest menu (wager, side, settings) that works on every client version; the
 result then plays out in the world for everyone watching. Odds and payouts are exactly the menu games' ones.

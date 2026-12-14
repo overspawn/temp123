@@ -50,8 +50,8 @@ commands:
     description: Read-only admin lookups (UUIDs in config admins only)
     usage: /bbadmin user <name|uuid> | stats | locked
   bbstation:
-    description: Build physical casino stations (coinflip, roulette, crash, mines, jackpot)
-    usage: /bbstation place <game> [id] | remove [id] | rebuild [id] | list
+    description: Build physical casino stations (coinflip, roulette, crash, mines, jackpot, plinko)
+    usage: /bbstation place <game> [id] | row <game> <count> | remove [id] | rebuild [id] | list
     permission: blockbet.stations
 permissions:
   blockbet.stations:

@@ -19,13 +19,12 @@ import org.bukkit.entity.Player;
 
 /**
  * Mines wall: a 5x5 board of stone, one player at a time while others watch. Click stone to mine
- * it: ores (richer as you go) or TNT. Click the control block under the board to start or cash out.
+ * it: a diamond gem (the multiplier goes up) or TNT. When the round ends the whole board is shown. Click the control block under the board to start or cash out.
  * Leave mid-round and the board frees up; finish your round at any mines board.
  *
- *   z=2: mineshaft frame (oak posts x=±3, dark oak beam y=6..7); board x=-2..2, y=1..5; control block at (0,0)
+ *   z=2: quartz pillars x=±3, board x=-2..2, y=1..5, control block at (0,0); lanterns on top
  */
 public final class MinesBoard extends Station {
-    private static final Material[] ORES = {Material.COAL_ORE, Material.IRON_ORE, Material.GOLD_ORE, Material.REDSTONE_ORE, Material.DIAMOND_ORE, Material.EMERALD_ORE};
     private static final List<String> COUNTS = List.of("1", "3", "5", "10", "24");
     private final Holo holo;
     private UUID occupant;
@@ -44,22 +43,17 @@ public final class MinesBoard extends Station {
     }
 
     @Override protected void layout() {
-        // a mineshaft entrance: oak log posts, dark oak beam, cobblestone sill, glowstone lamps,
-        // TNT on one side and an ore pile on the other
+        // stone wall between quartz pillars, polished andesite base, the control block in the middle
         for (int x = -3; x <= 3; x++) for (int y = 0; y <= 6; y++) {
             boolean board = Math.abs(x) <= 2 && y >= 1 && y <= 5;
             Material m = board ? Material.STONE
                     : (x == 0 && y == 0) ? Material.EMERALD_BLOCK
-                    : Math.abs(x) == 3 ? Material.OAK_LOG
-                    : y == 6 ? Material.DARK_OAK_PLANKS : Material.COBBLESTONE;
+                    : Math.abs(x) == 3 ? Material.QUARTZ_PILLAR
+                    : y == 6 ? Material.QUARTZ_BLOCK : Material.POLISHED_ANDESITE;
             set(x, y, 2, m);
         }
-        set(-4, 6, 2, Material.DARK_OAK_PLANKS); set(4, 6, 2, Material.DARK_OAK_PLANKS);
-        set(-4, 5, 2, Material.GLOWSTONE); set(4, 5, 2, Material.GLOWSTONE);
-        for (int x = -3; x <= 3; x++) set(x, 7, 2, Material.DARK_OAK_PLANKS);
-        set(-4, 0, 2, Material.TNT); set(-5, 0, 2, Material.TNT); set(-4, 1, 2, Material.TNT);
-        set(4, 0, 2, Material.DIAMOND_ORE); set(5, 0, 2, Material.GOLD_ORE); set(4, 1, 2, Material.EMERALD_ORE);
-        for (int x = -5; x <= 5; x++) set(x, 0, 3, Material.COBBLESTONE);
+        set(-3, 7, 2, Material.SEA_LANTERN); set(3, 7, 2, Material.SEA_LANTERN);
+        for (int x = -3; x <= 3; x++) set(x, -1, 1, x == 0 ? Material.SEA_LANTERN : Material.POLISHED_ANDESITE);
     }
 
     private int tileOf(Block b) {
@@ -125,7 +119,7 @@ public final class MinesBoard extends Station {
 
     private void showOre(int t) {
         if (!order.contains(t)) order.add(t);
-        paintTile(t, ORES[Math.min(ORES.length - 1, order.indexOf(t) / 2)]);
+        paintTile(t, Material.DIAMOND_BLOCK);
     }
 
     private void reveal(Player p, int tile) {
@@ -136,7 +130,11 @@ public final class MinesBoard extends Station {
             busy = false;
             if (r.has("over") && r.get("over").getAsBoolean()) { end(p, r); return; }
             showOre(tile);
+            double before = mult;
             mult = r.get("multiplier").getAsDouble(); next = r.get("nextMultiplier").getAsDouble();
+            Theme.send(p, Theme.WIN.text(p, "+GEM! ").decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true)
+                    .append(Theme.MUTED.text(p, "Multiplier: ")).append(Theme.GOLD.text(p, Fmt.mult(before)))
+                    .append(Theme.MUTED.text(p, " → ")).append(Theme.WIN.text(p, Fmt.mult(mult))));
             Location l = at(tile % 5 - 2, 5 - tile / 5, 2).getLocation().add(0.5, 0.5, 0.5);
             world.playSound(l, Sound.BLOCK_STONE_BREAK, 0.9f, 1f);
             world.spawnParticle(Particle.BLOCK, l, 12, 0.3, 0.3, 0.3, 0, Material.STONE.createBlockData());
@@ -153,8 +151,10 @@ public final class MinesBoard extends Station {
 
     private void end(Player p, JsonObject r) {
         long payout = r.get("payout").getAsLong(), w = r.get("wager").getAsLong();
-        for (JsonElement e : r.getAsJsonArray("revealed")) showOre(e.getAsInt());
-        for (JsonElement e : r.getAsJsonArray("minesAt")) paintTile(e.getAsInt(), Material.TNT);
+        // reveal the whole board: every safe tile is a gem, every mine is TNT
+        java.util.Set<Integer> minesAt = new java.util.HashSet<>();
+        for (JsonElement e : r.getAsJsonArray("minesAt")) minesAt.add(e.getAsInt());
+        for (int t = 0; t < 25; t++) paintTile(t, minesAt.contains(t) ? Material.TNT : Material.DIAMOND_BLOCK);
         if (r.has("hit")) {
             int hit = r.get("hit").getAsInt();
             Location l = at(hit % 5 - 2, 5 - hit / 5, 2).getLocation().add(0.5, 0.5, 0.5);
@@ -170,7 +170,7 @@ public final class MinesBoard extends Station {
                 : Theme.LOSS.text(p, "You struck TNT and lost " + Fmt.coins(w) + " coins.")));
         plugin.afterBet(p, "Mines", w, payout);
         occupant = null; roundId = null;
-        resetAt = System.currentTimeMillis() + 4000;
+        resetAt = System.currentTimeMillis() + 5000;
     }
 
     @Override public void tick(long now) {
@@ -189,7 +189,7 @@ public final class MinesBoard extends Station {
             }
         }
         if (occupant == null) {
-            holo.set(List.of(title("MINES"), line(Theme.MUTED, "One player at a time  ·  mine ores, dodge TNT"), line(Theme.WIN, "Click the board to play")));
+            holo.set(List.of(title("MINES"), line(Theme.MUTED, "One player at a time  ·  find diamonds, dodge TNT"), line(Theme.WIN, "Click the emerald to play")));
         } else {
             holo.set(List.of(title("MINES"), line(Theme.TEXT, occupantName + "  ·  " + mines + " TNT  ·  " + Fmt.coins(wager)),
                     line(Theme.WIN, Fmt.mult(mult) + "  ·  next " + Fmt.mult(next)),
