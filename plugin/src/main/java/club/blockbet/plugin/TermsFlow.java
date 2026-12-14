@@ -61,7 +61,8 @@ public final class TermsFlow {
         }, err -> Theme.send(p, Theme.LOSS.text(p, err)));
     }
 
-    private void show(Player p, String termsVersion) {
+    /** Show the popup now (the backend said this player hasn't accepted the current terms). */
+    public void show(Player p, String termsVersion) {
         pending.put(p.getUniqueId(), termsVersion);
         if (ClientVersion.of(p).dialogs()) showDialog(p);
         else new TermsMenu(p).open();

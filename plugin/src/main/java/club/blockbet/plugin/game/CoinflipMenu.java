@@ -37,7 +37,7 @@ public final class CoinflipMenu extends Menu {
 
     public CoinflipMenu(BlockBet plugin, Player p) {
         super(p, 5, Theme.ACCENT.text(p, "Coinflip").decoration(TextDecoration.BOLD, true)
-                .append(Theme.MUTED.text(p, "  ·  1.92x")));
+                .append(Theme.MUTED.text(p, "  ·  1.92x").decoration(TextDecoration.BOLD, false)));
         this.plugin = plugin;
         this.wager = plugin.getConfig().getLong("coinflip.default-wager", 100);
         inv.setItem(COIN, coin("heads", Theme.MUTED.text(p, "Pick a side and flip")));

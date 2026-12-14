@@ -24,8 +24,8 @@ public final class Commands implements CommandExecutor, TabCompleter {
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command cmd, @NotNull String label, String @NotNull [] args) {
         if (!(sender instanceof Player p)) { sender.sendMessage("Players only."); return true; }
         switch (cmd.getName().toLowerCase()) {
-            case "casino" -> new CasinoMenu(plugin, p).open();
-            case "coinflip" -> new CoinflipMenu(plugin, p).open();
+            case "casino" -> gate(p, () -> new CasinoMenu(plugin, p).open());
+            case "coinflip" -> gate(p, () -> new CoinflipMenu(plugin, p).open());
             case "deposit" -> deposit(p);
             case "balance" -> balance(p);
             case "fair" -> fair(p);
@@ -39,6 +39,19 @@ public final class Commands implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(@NotNull CommandSender s, @NotNull Command cmd, @NotNull String a, String @NotNull [] args) {
         return cmd.getName().equalsIgnoreCase("selfexclude") && args.length == 1 ? List.of("confirm") : List.of();
+    }
+
+    /**
+     * Games only open for players who can actually play: locked accounts are told so, and
+     * players who haven't accepted the current terms get the popup instead of a menu.
+     */
+    private void gate(Player p, Runnable open) {
+        plugin.api().then(plugin.api().get("/me", p.getUniqueId()), me -> {
+            if (me.get("locked").getAsBoolean())
+                Theme.send(p, Theme.MUTED.text(p, "This account is permanently locked from the casino."));
+            else if (!me.get("attested").getAsBoolean()) plugin.terms().show(p, me.get("termsVersion").getAsString());
+            else open.run();
+        }, err -> Theme.send(p, Theme.LOSS.text(p, err)));
     }
 
     public void deposit(Player p) {
