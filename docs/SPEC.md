@@ -37,3 +37,33 @@
 6. Soft launch. Blackjack event later.
 
 Progress: step 1 backend done (HD addresses, watcher, `GET /deposit`). Still needed for step 1: the `/deposit` command in the plugin.
+
+## Minecraft server and version support
+- Paper 26.4 (Java 25). ViaVersion + ViaBackwards + ViaRewind so clients from **1.8.9 up to 26.4** can join.
+- The plugin reads each player's client version from ViaVersion and picks the UI for it. Every screen has a clean version for old clients, not an auto-converted one.
+  - 18+/terms popup: dialog screen on 1.21.6+, chest menu with the same text and buttons on older clients.
+  - Menus: chest GUIs only, max 54 slots. Items come from a per-version table so nothing appears as a substitute block on 1.8.
+  - Colors: exact hex on 1.16+, hand-picked legacy colors on older clients.
+  - Effects: sounds, titles, action bar with fallbacks where a client lacks a feature.
+- Hosting: undecided. Test on the owner's PC; a VPS (~$10-20/month for 8 GB) later. Check the host's policy on gambling and pick one with DDoS protection.
+
+## Games UX
+- Chest GUIs, opened from `/casino`. Animated: coin spins, roulette rolls, crash multiplier ticks up live, with sounds.
+- Provably fair. No fake near-misses, no hiding losses.
+- Chat broadcast for huge wins only (threshold configurable).
+
+## Brand
+- BlockBet's own look in a dark, clean crypto-casino style. No copying other sites' branding.
+- Palette: dark navy base, electric blue/indigo accent, green = win/profit, red = loss, gold = top 3 / huge wins.
+
+## Player profile and privacy
+- Line under the nametag (scoreboard below-name, works on all versions) showing one chosen stat: total won, current wallet, or total wagered.
+- Each stat can be set public or private. Private players show as "Hidden" on leaderboards.
+- Later: worlds/areas unlocked by total wagered (VIP tiers).
+
+## Leaderboards (chest GUI, layout modeled on the reference screenshot)
+- Time filters: All Time, Last Month, Last Week, Last 24 Hours.
+- Boards: Biggest Winners (net profit), Biggest Losers (net loss), Top Wagers (total wagered), Biggest Wins (largest single win), Biggest Losses (largest single loss), Luckiest Wins (highest multiplier).
+- Top 10 as player heads with rank, name and amount (green profit, red loss); paging.
+- "Your ranks" card with your position on all six boards; search by name or `/lb <name>`.
+- Amounts shown in coins.
