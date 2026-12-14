@@ -30,6 +30,7 @@ export const HANDLERS = {
       rakeback: Math.floor(u.rakeback_milli / 1000), dailyAmount: t.daily,
       dailyEligible: s.deposited >= minCoins,
       dailyReadyInMs: u.daily_claimed_ms ? Math.max(0, config.dailyCooldownMs - (Date.now() - u.daily_claimed_ms)) : 0,
+      tiers: config.tiers,
       settings: { showStat: u.show_stat, privateWallet: !!u.private_wallet, privateWagered: !!u.private_wagered, privateProfit: !!u.private_profit },
     };
   },

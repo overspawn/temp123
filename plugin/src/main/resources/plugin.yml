@@ -11,14 +11,43 @@ commands:
   coinflip:
     description: Play coinflip
     aliases: [cf]
+  crash:
+    description: Play crash
+  mines:
+    description: Play mines
+  roulette:
+    description: Play roulette
+  jackpot:
+    description: Join the shared jackpot
+  leaderboard:
+    description: High scores, or a player's ranks
+    usage: /leaderboard [player]
+    aliases: [lb, highscores]
+  rewards:
+    description: Daily reward, rakeback and VIP tiers
+    aliases: [vip]
+  daily:
+    description: Claim your daily reward
+  rakeback:
+    description: Claim your rakeback
+  settings:
+    description: Name tag stat and privacy
   deposit:
     description: Get your personal ETH deposit address
   balance:
     description: Show your coin balance
     aliases: [bal, coins]
   fair:
-    description: Show provably-fair seeds
+    description: Show or rotate your provably-fair seeds
+    usage: /fair [rotate [client seed]]
   terms:
     description: View and accept the 18+ terms
   selfexclude:
     description: Permanently lock your casino account
+  bbadmin:
+    description: Read-only admin lookups (UUIDs in config admins only)
+    usage: /bbadmin user <name|uuid> | stats | locked
+permissions:
+  blockbet.worldbypass:
+    description: Enter wager-gated worlds without meeting the requirement
+    default: false

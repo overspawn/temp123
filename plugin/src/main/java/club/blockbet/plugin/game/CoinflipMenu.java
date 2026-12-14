@@ -37,9 +37,9 @@ public final class CoinflipMenu extends Menu {
 
     public CoinflipMenu(BlockBet plugin, Player p) {
         super(p, 5, Theme.ACCENT.text(p, "Coinflip").decoration(TextDecoration.BOLD, true)
-                .append(Theme.MUTED.text(p, "  ·  1.92x").decoration(TextDecoration.BOLD, false)));
+                .append(Theme.MUTED.text(p, "  ·  gold or iron · 1.92x").decoration(TextDecoration.BOLD, false)));
         this.plugin = plugin;
-        this.wager = plugin.getConfig().getLong("coinflip.default-wager", 100);
+        this.wager = plugin.getConfig().getLong("default-wager", 100);
         inv.setItem(COIN, coin("heads", Theme.MUTED.text(p, "Pick a side and flip")));
         inv.setItem(BACK, Items.of(Material.ARROW, Theme.TEXT.text(p, "Back"), List.of()));
         int[] slots = {28, 29, 30, 32, 33, 34};
@@ -56,7 +56,7 @@ public final class CoinflipMenu extends Menu {
     }
 
     private void refreshBalance() {
-        plugin.api().then(plugin.api().get("/balance", viewer.getUniqueId()),
+        plugin.api().then(plugin.api().get(viewer, "/balance"),
                 r -> { balance = r.get("balance").getAsLong(); redraw(); }, err -> {});
     }
 
@@ -71,7 +71,7 @@ public final class CoinflipMenu extends Menu {
                         .append(Theme.WIN.text(p, Fmt.coins(payoutFor(wager)))))));
         inv.setItem(FLIP, Items.glow(Items.of(Material.EMERALD_BLOCK,
                 Theme.WIN.text(p, busy ? "Flipping..." : "FLIP").decoration(TextDecoration.BOLD, true),
-                List.of(Theme.MUTED.text(p, "Bet " + Fmt.coins(wager) + " on " + side)))));
+                List.of(Theme.MUTED.text(p, "Bet " + Fmt.coins(wager) + " on " + face(side).toLowerCase())))));
     }
 
     private long payoutFor(long w) { return (long) Math.floor(w * 2 * (1 - plugin.getConfig().getDouble("coinflip.house-edge", 0.04))); }
@@ -80,23 +80,26 @@ public final class CoinflipMenu extends Menu {
         boolean sel = s.equals(side);
         Player p = viewer;
         ItemStack it = Items.of(s.equals("heads") ? Material.GOLD_BLOCK : Material.IRON_BLOCK,
-                (sel ? Theme.ACCENT : Theme.TEXT).text(p, (sel ? "► " : "") + cap(s)).decoration(TextDecoration.BOLD, true),
-                List.of(sel ? Theme.WIN.text(p, "Selected") : Theme.MUTED.text(p, "Click to pick " + s)));
+                (sel ? Theme.ACCENT : Theme.TEXT).text(p, (sel ? "► " : "") + face(s) + " (" + s + ")").decoration(TextDecoration.BOLD, true),
+                List.of(sel ? Theme.WIN.text(p, "Selected") : Theme.MUTED.text(p, "Click to pick " + face(s).toLowerCase())));
         return sel ? Items.glow(it) : it;
     }
 
     private ItemStack coin(String face, Component subtitle) {
         return Items.of(face.equals("heads") ? Material.GOLD_BLOCK : Material.IRON_BLOCK,
-                Theme.GOLD.text(viewer, cap(face)).decoration(TextDecoration.BOLD, true), List.of(subtitle));
+                Theme.GOLD.text(viewer, face(face)).decoration(TextDecoration.BOLD, true), List.of(subtitle));
     }
 
     private static String cap(String s) { return Character.toUpperCase(s.charAt(0)) + s.substring(1); }
+
+    /** Display name of a side: heads is the gold block, tails the iron block. */
+    private static String face(String s) { return s.equals("heads") ? "Gold" : "Iron"; }
 
     @Override public void click(int slot, ClickType type) {
         if (slot == BACK) { if (!busy) new CasinoMenu(plugin, viewer).open(); return; }
         if (busy) return;
         int x = type.isShiftClick() ? 10 : 1;
-        long min = plugin.getConfig().getLong("coinflip.min-wager", 10), max = plugin.getConfig().getLong("coinflip.max-wager", 100_000);
+        long min = plugin.getConfig().getLong("min-wager", 10), max = plugin.getConfig().getLong("max-wager", 100_000);
         switch (slot) {
             case HEADS -> side = "heads";
             case TAILS -> side = "tails";
@@ -127,7 +130,7 @@ public final class CoinflipMenu extends Menu {
         body.addProperty("wager", wager);
         final String picked = side;
         final long bet = wager;
-        plugin.api().then(plugin.api().post("/bet/coinflip", viewer.getUniqueId(), body),
+        plugin.api().then(plugin.api().post(viewer, "/bet/coinflip", body),
                 res -> spin(0, res, picked, bet),
                 err -> { busy = false; redraw(); Theme.send(viewer, Theme.LOSS.text(viewer, err)); });
     }
@@ -155,9 +158,10 @@ public final class CoinflipMenu extends Menu {
             redraw();
         }
         viewer.playSound(viewer.getLocation(), won ? Sound.ENTITY_PLAYER_LEVELUP : Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, won ? 1.2f : 0.7f);
-        viewer.sendActionBar(Theme.GOLD.text(viewer, cap(result) + "! ").append(summary));
-        Theme.send(viewer, Theme.MUTED.text(viewer, "Coinflip: " + cap(result) + ". ").append(summary)
+        viewer.playSound(viewer.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.3f, result.equals("heads") ? 1.6f : 1.2f);
+        viewer.sendActionBar(Theme.GOLD.text(viewer, face(result) + "! ").append(summary));
+        Theme.send(viewer, Theme.MUTED.text(viewer, "Coinflip: " + face(result) + ". ").append(summary)
                 .append(Theme.MUTED.text(viewer, "  (bet #" + res.get("nonce").getAsLong() + ", /fair to verify)")));
-        plugin.bigWins().maybeAnnounce(viewer, "Coinflip", payout - bet);
+        plugin.afterBet(viewer, "Coinflip", bet, payout);
     }
 }

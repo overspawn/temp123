@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 /** Talks to the BlockBet backend. Network calls never run on the main server thread. */
@@ -35,19 +36,29 @@ public final class Api {
         this.key = key;
     }
 
-    public CompletableFuture<JsonObject> get(String path, UUID player) {
-        return send(HttpRequest.newBuilder(uri(path, player)).GET());
+    /** GET as this player. query: alternating key, value. */
+    public CompletableFuture<JsonObject> get(Player p, String path, String... query) {
+        return get(p.getUniqueId(), p.getName(), path, query);
     }
 
-    public CompletableFuture<JsonObject> post(String path, UUID player, JsonObject body) {
-        return send(HttpRequest.newBuilder(uri(path, player))
+    public CompletableFuture<JsonObject> get(UUID uuid, String name, String path, String... query) {
+        return send(HttpRequest.newBuilder(uri(path, uuid, name, query)).GET());
+    }
+
+    public CompletableFuture<JsonObject> post(Player p, String path, JsonObject body) {
+        return send(HttpRequest.newBuilder(uri(path, p.getUniqueId(), p.getName()))
                 .header("content-type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString())));
     }
 
-    private URI uri(String path, UUID player) {
-        return URI.create(baseUrl + path + "?uuid=" + URLEncoder.encode(player.toString(), StandardCharsets.UTF_8));
+    private URI uri(String path, UUID uuid, String name, String... query) {
+        StringBuilder sb = new StringBuilder(baseUrl).append(path).append("?uuid=").append(enc(uuid.toString()));
+        if (name != null) sb.append("&name=").append(enc(name));
+        for (int i = 0; i + 1 < query.length; i += 2) sb.append('&').append(enc(query[i])).append('=').append(enc(query[i + 1]));
+        return URI.create(sb.toString());
     }
+
+    private static String enc(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
 
     private CompletableFuture<JsonObject> send(HttpRequest.Builder req) {
         return http.sendAsync(req.header("x-plugin-key", key).timeout(Duration.ofSeconds(10)).build(),
@@ -74,4 +85,11 @@ public final class Api {
             }
         }));
     }
+
+    /** then(), with failures shown to the player in chat. */
+    public <T> void then(Player p, CompletableFuture<T> f, Consumer<T> ok) {
+        then(f, ok, err -> Theme.send(p, Theme.LOSS.text(p, cap(err))));
+    }
+
+    private static String cap(String s) { return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1); }
 }

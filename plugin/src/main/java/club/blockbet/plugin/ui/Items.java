@@ -46,7 +46,7 @@ public final class Items {
         return of(Material.BLUE_STAINED_GLASS_PANE, Component.text(" "), List.of());
     }
 
-    public static ItemStack head(Player owner, Component name, List<Component> lore) {
+    public static ItemStack head(org.bukkit.OfflinePlayer owner, Component name, List<Component> lore) {
         ItemStack it = of(Material.PLAYER_HEAD, name, lore);
         SkullMeta meta = (SkullMeta) it.getItemMeta();
         meta.setOwningPlayer(owner);

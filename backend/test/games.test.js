@@ -106,6 +106,7 @@ test('jackpot: countdown, weighted winner, house cut, refund when alone, coins c
   settleJackpot(db, t + 10 + config.jackpot.countdownSec * 1000);
   const last = jackpotView(db).last;
   assert.equal(last.pot, 5000); assert.equal(last.payout, 4800);
+  assert.equal(last.winnerStake, last.winner === 'JA' ? 4000 : 1000);
   assert.ok(['JA', 'JB'].includes(last.winner));
   // provably fair: hash(seed) matches, roll recomputes from the revealed seed
   assert.equal(hashSeed(last.seed), last.seedHash);

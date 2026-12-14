@@ -13,10 +13,14 @@ public final class BigWins {
     public BigWins(BlockBet plugin) { this.plugin = plugin; }
 
     public void maybeAnnounce(Player winner, String game, long profit) {
+        maybeAnnounce(winner.getName(), game, profit, winner);
+    }
+
+    public void maybeAnnounce(String winnerName, String game, long profit, Player winner) {
         long threshold = plugin.getConfig().getLong("big-win-profit", 100_000);
         if (profit < threshold) return;
         for (Player p : Bukkit.getOnlinePlayers()) {
-            Theme.send(p, Theme.GOLD.text(p, "★ ").append(Theme.TEXT.text(p, winner.getName()))
+            Theme.send(p, Theme.GOLD.text(p, "★ ").append(Theme.TEXT.text(p, winnerName))
                     .append(Theme.MUTED.text(p, " just won "))
                     .append(Theme.WIN.text(p, Fmt.coins(profit) + " coins"))
                     .append(Theme.MUTED.text(p, " on " + game + "!")));

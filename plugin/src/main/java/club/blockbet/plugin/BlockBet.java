@@ -1,12 +1,15 @@
 package club.blockbet.plugin;
 
 import club.blockbet.plugin.game.BigWins;
+import club.blockbet.plugin.game.JackpotWatcher;
 import club.blockbet.plugin.ui.MenuListener;
 import java.util.List;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class BlockBet extends JavaPlugin implements Listener {
@@ -14,6 +17,12 @@ public final class BlockBet extends JavaPlugin implements Listener {
     private TermsFlow terms;
     private Commands commands;
     private BigWins bigWins;
+    private Profiles profiles;
+    private Nametags nametags;
+    private Session session;
+    private WorldAccess worldAccess;
+    private ChatPrompt chatPrompt;
+    private JackpotWatcher jackpotWatcher;
 
     @Override
     public void onEnable() {
@@ -25,26 +34,62 @@ public final class BlockBet extends JavaPlugin implements Listener {
         terms = new TermsFlow(this);
         commands = new Commands(this);
         bigWins = new BigWins(this);
+        profiles = new Profiles(this);
+        nametags = new Nametags();
+        session = new Session(this);
+        worldAccess = new WorldAccess(this);
+        chatPrompt = new ChatPrompt(this);
+        jackpotWatcher = new JackpotWatcher(this);
 
-        getServer().getPluginManager().registerEvents(new MenuListener(), this);
-        getServer().getPluginManager().registerEvents(this, this);
-        for (String name : List.of("casino", "coinflip", "deposit", "balance", "fair", "terms", "selfexclude")) {
+        var pm = getServer().getPluginManager();
+        pm.registerEvents(new MenuListener(), this);
+        pm.registerEvents(this, this);
+        pm.registerEvents(worldAccess, this);
+        pm.registerEvents(chatPrompt, this);
+        for (String name : List.of("casino", "coinflip", "crash", "mines", "roulette", "jackpot", "leaderboard", "rewards",
+                "daily", "rakeback", "settings", "deposit", "balance", "fair", "terms", "selfexclude")) {
             PluginCommand c = getCommand(name);
             if (c != null) { c.setExecutor(commands); c.setTabCompleter(commands); }
         }
-        if (!getServer().getPluginManager().isPluginEnabled("ViaVersion"))
+        AdminCommand admin = new AdminCommand(this);
+        PluginCommand ac = getCommand("bbadmin");
+        if (ac != null) { ac.setExecutor(admin); ac.setTabCompleter(admin); }
+        if (!pm.isPluginEnabled("ViaVersion"))
             getLogger().info("ViaVersion not found: all players are treated as modern clients.");
+        for (Player p : getServer().getOnlinePlayers()) profiles.refresh(p); // after /reload
         getLogger().info("BlockBet enabled. Backend: " + getConfig().getString("api-url"));
     }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        profiles.refresh(p, me -> worldAccess.checkCurrent(p));
         // Short delay so the client has finished loading before a popup appears.
-        getServer().getScheduler().runTaskLater(this, () -> { if (e.getPlayer().isOnline()) terms.check(e.getPlayer()); }, 40L);
+        getServer().getScheduler().runTaskLater(this, () -> { if (p.isOnline()) terms.check(p); }, 40L);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        session.end(e.getPlayer());
+        profiles.forget(e.getPlayer());
+        nametags.clear(e.getPlayer());
+    }
+
+    /** Every finished bet goes through here: play-time reminder, huge-win broadcast, name tag refresh. */
+    public void afterBet(Player p, String game, long wager, long payout) {
+        session.record(p, wager, payout);
+        bigWins.maybeAnnounce(p, game, payout - wager);
+        if (p.isOnline()) profiles.refresh(p);
     }
 
     public Api api() { return api; }
     public TermsFlow terms() { return terms; }
     public Commands commands() { return commands; }
     public BigWins bigWins() { return bigWins; }
+    public Profiles profiles() { return profiles; }
+    public Nametags nametags() { return nametags; }
+    public Session session() { return session; }
+    public WorldAccess worldAccess() { return worldAccess; }
+    public ChatPrompt chatPrompt() { return chatPrompt; }
+    public JackpotWatcher jackpotWatcher() { return jackpotWatcher; }
 }

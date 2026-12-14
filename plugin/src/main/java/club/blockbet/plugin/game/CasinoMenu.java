@@ -4,7 +4,10 @@ import club.blockbet.plugin.BlockBet;
 import club.blockbet.plugin.Fmt;
 import club.blockbet.plugin.Theme;
 import club.blockbet.plugin.ui.Items;
+import club.blockbet.plugin.ui.LeaderboardMenu;
 import club.blockbet.plugin.ui.Menu;
+import club.blockbet.plugin.ui.RewardsMenu;
+import club.blockbet.plugin.ui.SettingsMenu;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -12,9 +15,12 @@ import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
+import org.bukkit.inventory.ItemStack;
 
-/** /casino: the game lobby. */
+/** /casino: the lobby. Five games in the middle, everything else along the bottom. */
 public final class CasinoMenu extends Menu {
+    private static final int HEAD = 4, COINFLIP = 20, CRASH = 21, MINES = 22, ROULETTE = 23, JACKPOT = 24,
+            BOARDS = 38, REWARDS = 39, DEPOSIT = 40, SETTINGS = 41, FAIR = 42;
     private final BlockBet plugin;
 
     public CasinoMenu(BlockBet plugin, Player p) {
@@ -22,36 +28,51 @@ public final class CasinoMenu extends Menu {
                 .append(Theme.ACCENT.text(p, "Bet").decoration(TextDecoration.BOLD, true))
                 .append(Theme.MUTED.text(p, "  Casino")).build());
         this.plugin = plugin;
-        inv.setItem(20, game(Material.SUNFLOWER, "Coinflip", "Pick heads or tails. Win 1.92x.", true));
-        inv.setItem(21, game(Material.FIREWORK_ROCKET, "Crash", "Cash out before it crashes.", false));
-        inv.setItem(22, game(Material.TNT, "Mines", "Dodge the mines, grow the multiplier.", false));
-        inv.setItem(23, game(Material.CLOCK, "Roulette", "Red, black or green.", false));
-        inv.setItem(24, game(Material.CHEST, "Jackpot", "Pool coins, one player takes the pot.", false));
-        inv.setItem(4, Items.head(p, Theme.TEXT.text(p, p.getName()).decoration(TextDecoration.BOLD, true),
+        inv.setItem(COINFLIP, game(Material.GOLD_BLOCK, "Coinflip", "Gold or iron. Win 1.92x."));
+        inv.setItem(CRASH, game(Material.FIREWORK_ROCKET, "Crash", "Ride the rocket, bail before it pops."));
+        inv.setItem(MINES, game(Material.DIAMOND_ORE, "Mines", "Mine ores, dodge the TNT."));
+        inv.setItem(ROULETTE, game(Material.REDSTONE_BLOCK, "Roulette", "Redstone, coal or emerald."));
+        inv.setItem(JACKPOT, game(Material.CHEST, "Jackpot", "Throw coins in, one player loots the chest."));
+        inv.setItem(HEAD, Items.head(p, Theme.TEXT.text(p, p.getName()).decoration(TextDecoration.BOLD, true),
                 List.of(Theme.MUTED.text(p, "Balance: loading..."))));
-        inv.setItem(40, Items.of(Material.EMERALD, Theme.WIN.text(p, "Deposit").decoration(TextDecoration.BOLD, true),
-                List.of(Theme.MUTED.text(p, "Buy coins with ETH"), Theme.ACCENT.text(p, "Click to get your address"))));
+        inv.setItem(BOARDS, button(Material.DIAMOND, Theme.ACCENT, "Leaderboards", "High scores and your ranks"));
+        inv.setItem(REWARDS, button(Material.GOLD_INGOT, Theme.GOLD, "Rewards & VIP", "Daily reward, rakeback, tiers"));
+        inv.setItem(DEPOSIT, button(Material.EMERALD, Theme.WIN, "Deposit", "Buy coins with ETH"));
+        inv.setItem(SETTINGS, button(Material.COMPARATOR, Theme.TEXT, "Settings", "Name tag and privacy"));
+        inv.setItem(FAIR, button(Material.BOOK, Theme.TEXT, "Provably fair", "Your seeds, and how to verify"));
         Items.frame(inv);
-        plugin.api().then(plugin.api().get("/balance", p.getUniqueId()),
-                r -> inv.setItem(4, Items.head(p, Theme.TEXT.text(p, p.getName()).decoration(TextDecoration.BOLD, true),
-                        List.of(Theme.MUTED.text(p, "Balance: ").append(Theme.GOLD.text(p, Fmt.coins(r.get("balance").getAsLong()) + " coins"))))),
-                err -> {});
+        plugin.profiles().refresh(p, me -> {
+            if (!isOpen()) return;
+            inv.setItem(HEAD, Items.head(p, Theme.TEXT.text(p, p.getName()).decoration(TextDecoration.BOLD, true), List.of(
+                    Theme.MUTED.text(p, "Balance: ").append(Theme.GOLD.text(p, Fmt.coins(me.get("balance").getAsLong()) + " coins")),
+                    Theme.MUTED.text(p, "Tier: ").append(Theme.ACCENT.text(p, me.get("tier").getAsString())),
+                    Theme.MUTED.text(p, "Wagered: ").append(Theme.TEXT.text(p, Fmt.compact(me.get("wagered").getAsLong()))))));
+        });
     }
 
-    private org.bukkit.inventory.ItemStack game(Material m, String name, String desc, boolean live) {
-        Player p = viewer;
-        var item = Items.of(m, (live ? Theme.ACCENT : Theme.MUTED).text(p, name).decoration(TextDecoration.BOLD, true),
-                List.of(Theme.MUTED.text(p, desc), Component.empty(),
-                        live ? Theme.WIN.text(p, "▶ Click to play") : Theme.MUTED.text(p, "Coming soon")));
-        return live ? Items.glow(item) : item;
+    private ItemStack game(Material m, String name, String desc) {
+        return Items.glow(Items.of(m, Theme.ACCENT.text(viewer, name).decoration(TextDecoration.BOLD, true),
+                List.of(Theme.MUTED.text(viewer, desc), Component.empty(), Theme.WIN.text(viewer, "▶ Click to play"))));
+    }
+
+    private ItemStack button(Material m, Theme t, String name, String desc) {
+        return Items.of(m, t.text(viewer, name).decoration(TextDecoration.BOLD, true), List.of(Theme.MUTED.text(viewer, desc)));
     }
 
     @Override public void click(int slot, ClickType type) {
-        switch (slot) {
-            case 20 -> { viewer.playSound(viewer.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f); new CoinflipMenu(plugin, viewer).open(); }
-            case 40 -> { viewer.closeInventory(); plugin.commands().deposit(viewer); }
-            case 21, 22, 23, 24 -> viewer.playSound(viewer.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.8f);
-            default -> {}
-        }
+        Menu next = switch (slot) {
+            case COINFLIP -> new CoinflipMenu(plugin, viewer);
+            case CRASH -> new CrashMenu(plugin, viewer);
+            case MINES -> new MinesMenu(plugin, viewer);
+            case ROULETTE -> new RouletteMenu(plugin, viewer);
+            case JACKPOT -> new JackpotMenu(plugin, viewer);
+            case BOARDS -> new LeaderboardMenu(plugin, viewer, "winners", "all", 0);
+            case REWARDS -> new RewardsMenu(plugin, viewer);
+            case SETTINGS -> new SettingsMenu(plugin, viewer);
+            default -> null;
+        };
+        if (next != null) { viewer.playSound(viewer.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f); next.open(); return; }
+        if (slot == DEPOSIT) { viewer.closeInventory(); plugin.commands().deposit(viewer); }
+        if (slot == FAIR) { viewer.closeInventory(); plugin.commands().fair(viewer); }
     }
 }

@@ -2,6 +2,14 @@ package club.blockbet.plugin;
 
 import club.blockbet.plugin.game.CasinoMenu;
 import club.blockbet.plugin.game.CoinflipMenu;
+import club.blockbet.plugin.game.CrashMenu;
+import club.blockbet.plugin.game.JackpotMenu;
+import club.blockbet.plugin.game.MinesMenu;
+import club.blockbet.plugin.game.RouletteMenu;
+import club.blockbet.plugin.ui.LeaderboardMenu;
+import club.blockbet.plugin.ui.RanksMenu;
+import club.blockbet.plugin.ui.RewardsMenu;
+import club.blockbet.plugin.ui.SettingsMenu;
 import com.google.gson.JsonObject;
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,9 +34,21 @@ public final class Commands implements CommandExecutor, TabCompleter {
         switch (cmd.getName().toLowerCase()) {
             case "casino" -> gate(p, () -> new CasinoMenu(plugin, p).open());
             case "coinflip" -> gate(p, () -> new CoinflipMenu(plugin, p).open());
+            case "crash" -> gate(p, () -> new CrashMenu(plugin, p).open());
+            case "mines" -> gate(p, () -> new MinesMenu(plugin, p).open());
+            case "roulette" -> gate(p, () -> new RouletteMenu(plugin, p).open());
+            case "jackpot" -> gate(p, () -> new JackpotMenu(plugin, p).open());
+            case "leaderboard" -> {
+                if (args.length > 0) new RanksMenu(plugin, p, args[0], "all").open();
+                else new LeaderboardMenu(plugin, p, "winners", "all", 0).open();
+            }
+            case "rewards" -> gate(p, () -> new RewardsMenu(plugin, p).open());
+            case "settings" -> new SettingsMenu(plugin, p).open();
+            case "daily" -> claim(p, "/daily/claim", "daily reward");
+            case "rakeback" -> claim(p, "/rakeback/claim", "rakeback");
             case "deposit" -> deposit(p);
             case "balance" -> balance(p);
-            case "fair" -> fair(p);
+            case "fair" -> { if (args.length > 0 && args[0].equalsIgnoreCase("rotate")) rotate(p, args.length > 1 ? args[1] : null); else fair(p); }
             case "terms" -> plugin.terms().reopen(p);
             case "selfexclude" -> selfExclude(p, args.length > 0 && args[0].equalsIgnoreCase("confirm"));
             default -> { return false; }
@@ -38,7 +58,13 @@ public final class Commands implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(@NotNull CommandSender s, @NotNull Command cmd, @NotNull String a, String @NotNull [] args) {
-        return cmd.getName().equalsIgnoreCase("selfexclude") && args.length == 1 ? List.of("confirm") : List.of();
+        if (args.length != 1) return List.of();
+        return switch (cmd.getName().toLowerCase()) {
+            case "selfexclude" -> List.of("confirm");
+            case "fair" -> List.of("rotate");
+            case "leaderboard" -> null; // online player names
+            default -> List.of();
+        };
     }
 
     /**
@@ -46,7 +72,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
      * players who haven't accepted the current terms get the popup instead of a menu.
      */
     private void gate(Player p, Runnable open) {
-        plugin.api().then(plugin.api().get("/me", p.getUniqueId()), me -> {
+        plugin.api().then(plugin.api().get(p, "/me"), me -> {
             if (me.get("locked").getAsBoolean())
                 Theme.send(p, Theme.MUTED.text(p, "This account is permanently locked from the casino."));
             else if (!me.get("attested").getAsBoolean()) plugin.terms().show(p, me.get("termsVersion").getAsString());
@@ -55,7 +81,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
     }
 
     public void deposit(Player p) {
-        plugin.api().then(plugin.api().get("/deposit", p.getUniqueId()), r -> {
+        plugin.api().then(plugin.api().get(p, "/deposit"), r -> {
             String address = r.get("address").getAsString();
             String minEth = new BigDecimal(r.get("minDepositWei").getAsString()).movePointLeft(18).stripTrailingZeros().toPlainString();
             boolean canCopy = ClientVersion.of(p).copyToClipboard();
@@ -76,18 +102,39 @@ public final class Commands implements CommandExecutor, TabCompleter {
     }
 
     private void balance(Player p) {
-        plugin.api().then(plugin.api().get("/balance", p.getUniqueId()),
+        plugin.api().then(plugin.api().get(p, "/balance"),
                 r -> Theme.send(p, Theme.TEXT.text(p, "Balance: ").append(Theme.GOLD.text(p, Fmt.coins(r.get("balance").getAsLong()) + " coins"))),
                 err -> Theme.send(p, Theme.LOSS.text(p, err)));
     }
 
-    private void fair(Player p) {
-        plugin.api().then(plugin.api().get("/fair", p.getUniqueId()), r -> {
+    private void claim(Player p, String path, String what) {
+        plugin.api().then(plugin.api().post(p, path, new JsonObject()), r -> {
+            Theme.send(p, Theme.WIN.text(p, "Claimed " + Fmt.coins(r.get("amount").getAsLong()) + " coins").append(Theme.MUTED.text(p, " " + what + ".")));
+            plugin.profiles().refresh(p);
+        }, err -> Theme.send(p, Theme.LOSS.text(p, Character.toUpperCase(err.charAt(0)) + err.substring(1) + ".")));
+    }
+
+    private void rotate(Player p, String clientSeed) {
+        JsonObject body = new JsonObject();
+        if (clientSeed != null) body.addProperty("clientSeed", clientSeed);
+        plugin.api().then(plugin.api().post(p, "/fair/rotate", body), r -> {
+            Theme.send(p, Theme.TEXT.text(p, "Seeds rotated. Your old server seed is now public:"));
+            p.sendMessage(Theme.MUTED.text(p, "  Old server seed: ").append(Theme.ACCENT.text(p, r.get("revealedServerSeed").getAsString())));
+            p.sendMessage(Theme.MUTED.text(p, "  Its hash (shown before): ").append(Theme.ACCENT.text(p, r.get("revealedHash").getAsString())));
+            p.sendMessage(Theme.MUTED.text(p, "  Old client seed: " + r.get("oldClientSeed").getAsString() + "  ·  bets made: " + r.get("betsMade").getAsLong()));
+            p.sendMessage(Theme.MUTED.text(p, "  New server seed hash: ").append(Theme.ACCENT.text(p, r.get("newServerSeedHash").getAsString())));
+            p.sendMessage(Theme.MUTED.text(p, "  New client seed: ").append(Theme.ACCENT.text(p, r.get("newClientSeed").getAsString())));
+        }, err -> Theme.send(p, Theme.LOSS.text(p, err)));
+    }
+
+    public void fair(Player p) {
+        plugin.api().then(plugin.api().get(p, "/fair"), r -> {
             Theme.send(p, Theme.TEXT.text(p, "Provably fair"));
             p.sendMessage(Theme.MUTED.text(p, "  Server seed hash: ").append(Theme.ACCENT.text(p, r.get("serverSeedHash").getAsString())));
             p.sendMessage(Theme.MUTED.text(p, "  Client seed: ").append(Theme.ACCENT.text(p, r.get("clientSeed").getAsString())));
             p.sendMessage(Theme.MUTED.text(p, "  Next bet number: ").append(Theme.ACCENT.text(p, String.valueOf(r.get("nonce").getAsLong()))));
             p.sendMessage(Theme.MUTED.text(p, "  Each result = HMAC-SHA256(server seed, client seed:bet number)."));
+            p.sendMessage(Theme.MUTED.text(p, "  ").append(Theme.ACCENT.text(p, "/fair rotate [client seed]")).append(Theme.MUTED.text(p, " reveals your server seed so you can check past bets.")));
         }, err -> Theme.send(p, Theme.LOSS.text(p, err)));
     }
 
@@ -100,7 +147,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
         }
         JsonObject body = new JsonObject();
         body.addProperty("reason", "self_exclude");
-        plugin.api().then(plugin.api().post("/lock", p.getUniqueId(), body),
+        plugin.api().then(plugin.api().post(p, "/lock", body),
                 r -> Theme.send(p, Theme.MUTED.text(p, "Your account is now permanently locked from the casino. Take care.")),
                 err -> Theme.send(p, Theme.LOSS.text(p, err)));
     }

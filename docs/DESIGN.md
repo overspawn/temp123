@@ -4,18 +4,32 @@
 ETH goes in. Coins can never come out with value. No withdrawals, no cash-out, no player-to-player transfer, no gifting, no sell-back, no coin-to-item conversion that players could resell.
 
 Enforced in code, not just policy:
-- `ledger.kind` is restricted by a DB CHECK to `deposit | bet | win`.
-- The API has three routes, and `backend/test/no-withdrawal.test.js` fails if a withdraw/transfer-style route appears.
+- `ledger.kind` is restricted by a DB CHECK to `deposit | bet | win | bonus | refund`.
+- `backend/test/no-withdrawal.test.js` fails if a withdraw/transfer/grant-style route appears, if any `/admin` route is not GET, if `admin.js` writes to the database, or if any code outside the allowed functions (deposit credit, bet settlement, daily reward, rakeback, jackpot) adds to a balance.
 - Any new feature touching coins must be checked against this rule first.
 
 ## Components
 | Piece | Status |
 |---|---|
-| Ledger, provably-fair rolls, coinflip, HTTP API (`backend/`) | Built, tested |
-| ETH deposit watcher | TODO (see below) |
-| Minecraft plugin (Paper, Java) calling the API | TODO |
-| Website at blockbet.club (deposit address, fairness verifier, terms) | TODO |
-| More games (crash, roulette, slots, jackpot) | TODO |
+| Ledger, provably-fair rolls, HTTP API (`backend/`) | Built, tested |
+| Games: coinflip, crash, mines, roulette, jackpot | Built, tested (backend + bots on 1.8.8 to 26.1) |
+| ETH deposit watcher, HD addresses, minimum deposit, sweep CLI | Built, tested |
+| Leaderboards, ranks, VIP tiers, daily reward, rakeback, settings/privacy | Built, tested |
+| Minecraft plugin (Paper 26.4 + Via, 1.8.9+) | Built, tested |
+| Live admin-dealt blackjack event | Later |
+| Website at blockbet.club | Later |
+
+## Staff account guardrails
+Goal: even if an owner's or staff Minecraft account is hijacked, it cannot create or move coins.
+- **No route can grant coins.** Coins only enter through confirmed on-chain deposits, game settlement, the daily reward and rakeback. There is no "give", "set balance" or "refund player" command anywhere, so OP or any permission gives nothing. Enforced by `no-withdrawal.test.js`.
+- **Admin is read-only.** `/bbadmin user|stats|locked` only reads. It is allowed for the console and for UUIDs listed in `config.yml` `admins` (a file on the server, not a permission), and every use is logged.
+- **The API only listens on 127.0.0.1** and needs `PLUGIN_KEY`; nothing in-game can reach it directly.
+- **The deposit seed is never on the server.** Only the xpub is; sweeping needs the seed typed in by hand on the owner's PC.
+- **What owners still must do:** Microsoft 2FA on every staff account, don't give OP to accounts that don't need it, keep `.env`, the server login and the VPS panel behind 2FA. Server/VPS access is the real master key: whoever can edit files there can change code. Use separate logins for the two owners.
+- If coins ever need fixing by hand (a bug), do it as a reviewed database script on the server, never as an in-game command.
+
+## Responsible play (owner decision)
+No play or deposit limits. Players get a chat reminder every `reminder-minutes` (default 60) with time played, amount wagered and net result. `/selfexclude` permanently locks the account. Minimum deposit 0.005 ETH; smaller transfers add up and credit once they reach it; below 0.0001 ETH is ignored as dust.
 
 ## Deposits (TODO)
 1. Derive a unique deposit address per user from an HD wallet **xpub**. The server holds only the public key. Keep the seed offline.
@@ -39,12 +53,10 @@ Enforced in code, not just policy:
 - **Mojang rules.** Re-read the current EULA and commercial usage guidelines for paid randomized mechanics. If they conflict, consider running the games on the website and keeping Minecraft as a lobby, or dropping the Minecraft branding.
 - **Prevent secondary markets.** Players will try to sell coins or accounts on Discord. Ban it in the terms, detect and punish it, and never add a way to move coins between players.
 - **Permanent lock.** `POST /lock` with reason `under18` or `self_exclude` locks the account forever: no bets, no re-attesting, later deposits are recorded but credit nothing. Remaining coins are forfeited (decision: no refunds). Expose it in the plugin as `/selfexclude` and an "I'm under 18" button on the popup. Be aware that forfeiting a minor's paid deposit is the hardest part of this model to defend; revisit with your attorney.
-- **Responsible-play tools:** deposit limits, cooldowns, self-exclusion.
 - **Replace the shared `PLUGIN_KEY`** with real per-server auth, add rate limits, and put the API behind HTTPS.
 
 ## Next steps
-1. Deposit watcher and HD address derivation.
-2. Paper plugin with `/bet`, `/balance`, `/fair` and a coinflip GUI.
-3. Website with deposit page, terms and fairness verifier.
-4. Add games (crash, roulette), each with an RTP test like the coinflip one.
-5. Legal review, then soft launch.
+1. Pick hosting (VPS), install Paper + Via + the backend there, run the launch checklist above.
+2. Test a real sweep with a small deposit.
+3. Live blackjack event (admin deals; coins still settle through the backend).
+4. Website with terms and a fairness verifier.

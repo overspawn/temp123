@@ -5,12 +5,24 @@ plugin-key: change-me
 # Chat announcement when someone's net profit on a single bet is at least this many coins.
 big-win-profit: 100000
 
-coinflip:
-  default-wager: 100
-  # Must match the backend's limits and house edge (backend/src/config.js).
-  min-wager: 10
-  max-wager: 100000
-  house-edge: 0.04
+# Wager buttons in every game. Must sit inside the backend's limits (backend/src/config.js).
+default-wager: 100
+min-wager: 10
+max-wager: 100000
+
+# A gentle chat reminder of how long someone has been playing and their net result.
+# There are no play limits; this is only a nudge. 0 turns it off.
+reminder-minutes: 60
+
+# Read-only /bbadmin access, by Minecraft UUID (not by permission or OP, so a hijacked
+# staff account with OP still can't use it unless its UUID is listed here).
+# Nothing in /bbadmin, or anywhere in the plugin or backend, can add or move coins.
+admins: []
+
+# Worlds that need a minimum all-time wager to enter, e.g.
+#   world-access:
+#     highroller: 1000000
+world-access: {}
 
 # Shown in the 18+ popup. Changing the wording here does not force re-acceptance;
 # bump TERMS_VERSION in the backend for that.

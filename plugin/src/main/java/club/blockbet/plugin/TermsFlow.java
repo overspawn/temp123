@@ -40,7 +40,7 @@ public final class TermsFlow {
 
     /** Called shortly after join: ask the backend, and show the popup if needed. */
     public void check(Player p) {
-        plugin.api().then(plugin.api().get("/me", p.getUniqueId()), me -> {
+        plugin.api().then(plugin.api().get(p, "/me"), me -> {
             if (!p.isOnline()) return;
             if (me.get("locked").getAsBoolean()) {
                 Theme.send(p, Theme.MUTED.text(p, "This account is permanently locked and cannot play."));
@@ -52,7 +52,7 @@ public final class TermsFlow {
 
     /** /terms: show again on request. */
     public void reopen(Player p) {
-        plugin.api().then(plugin.api().get("/me", p.getUniqueId()), me -> {
+        plugin.api().then(plugin.api().get(p, "/me"), me -> {
             if (me.get("locked").getAsBoolean()) {
                 Theme.send(p, Theme.MUTED.text(p, "This account is permanently locked."));
             } else if (me.get("attested").getAsBoolean()) {
@@ -78,7 +78,7 @@ public final class TermsFlow {
         JsonObject body = new JsonObject();
         body.addProperty("confirm18", true);
         body.addProperty("termsVersion", version);
-        plugin.api().then(plugin.api().post("/attest", p.getUniqueId(), body), ok -> {
+        plugin.api().then(plugin.api().post(p, "/attest", body), ok -> {
             pending.remove(p.getUniqueId());
             p.closeInventory();
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
@@ -94,7 +94,7 @@ public final class TermsFlow {
     private void lockUnder18(Player p) {
         JsonObject body = new JsonObject();
         body.addProperty("reason", "under18");
-        plugin.api().then(plugin.api().post("/lock", p.getUniqueId(), body), ok -> {
+        plugin.api().then(plugin.api().post(p, "/lock", body), ok -> {
             pending.remove(p.getUniqueId());
             p.closeInventory();
             Theme.send(p, Theme.MUTED.text(p, "Thanks for being honest. Your account is now permanently locked from the casino."));

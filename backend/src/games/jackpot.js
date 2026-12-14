@@ -83,6 +83,7 @@ export function jackpotView(db, now = Date.now()) {
       entries: entriesOf(db, r.id).map((e) => ({ uuid: e.uuid, name: e.name, amount: e.amount, chance: r.pot ? e.amount / r.pot : 0 })),
     },
     last: last && { id: last.id, pot: last.pot, payout: last.payout, winner: last.winner_name, winnerUuid: last.winner_uuid,
+                    winnerStake: db.prepare('SELECT COALESCE(SUM(amount),0) s FROM jackpot_entries WHERE round_id = ? AND user_id = ?').get(last.id, last.winner_user_id).s,
                     seed: last.server_seed, seedHash: hashSeed(last.server_seed), roll: last.roll },
   };
 }
