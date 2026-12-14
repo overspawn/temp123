@@ -1,0 +1,42 @@
+# BlockBet design: buy-only coins, no withdrawals
+
+## The one rule
+ETH goes in. Coins can never come out with value. No withdrawals, no cash-out, no player-to-player transfer, no gifting, no sell-back, no coin-to-item conversion that players could resell.
+
+Enforced in code, not just policy:
+- `ledger.kind` is restricted by a DB CHECK to `deposit | bet | win`.
+- The API has three routes, and `backend/test/no-withdrawal.test.js` fails if a withdraw/transfer-style route appears.
+- Any new feature touching coins must be checked against this rule first.
+
+## Components
+| Piece | Status |
+|---|---|
+| Ledger, provably-fair rolls, coinflip, HTTP API (`backend/`) | Built, tested |
+| ETH deposit watcher | TODO (see below) |
+| Minecraft plugin (Paper, Java) calling the API | TODO |
+| Website at blockbet.club (deposit address, fairness verifier, terms) | TODO |
+| More games (crash, roulette, slots, jackpot) | TODO |
+
+## Deposits (TODO)
+1. Derive a unique deposit address per user from an HD wallet **xpub**. The server holds only the public key. Keep the seed offline.
+2. A watcher polls an Ethereum RPC (Alchemy, Infura or your own node) for incoming transfers to known addresses.
+3. After `CONFIRMATIONS` blocks, call `creditDeposit(db, userId, txHash, wei)`. It is idempotent on `tx_hash`.
+4. Sweep collected ETH to cold storage or a multisig on a schedule.
+5. Consider USDC or an L2 for cheaper small deposits. Pin the ETH/USD price at deposit time if you price packs in dollars.
+
+## Before launch (not optional)
+- **Terms of service** stating coins have no cash value, are non-transferable and non-refundable, and are for entertainment only.
+- **18+ gate.** `age_verified` currently defaults to 0 and must be set by a real check. Decide on the method (a KYC provider is the strongest).
+- **Geoblocking** for restricted regions. Social-casino-style products have been sued in several US states (e.g. Washington).
+- **Short consult with a gambling attorney** on the no-cash-out model in your target countries.
+- **Mojang rules.** Re-read the current EULA and commercial usage guidelines for paid randomized mechanics. If they conflict, consider running the games on the website and keeping Minecraft as a lobby, or dropping the Minecraft branding.
+- **Prevent secondary markets.** Players will try to sell coins or accounts on Discord. Ban it in the terms, detect and punish it, and never add a way to move coins between players.
+- **Responsible-play tools:** deposit limits, cooldowns, self-exclusion.
+- **Replace the shared `PLUGIN_KEY`** with real per-server auth, add rate limits, and put the API behind HTTPS.
+
+## Next steps
+1. Deposit watcher and HD address derivation.
+2. Paper plugin with `/bet`, `/balance`, `/fair` and a coinflip GUI.
+3. Website with deposit page, terms and fairness verifier.
+4. Add games (crash, roulette), each with an RTP test like the coinflip one.
+5. Legal review, then soft launch.
