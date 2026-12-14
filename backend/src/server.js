@@ -5,6 +5,7 @@ import { openDb } from './db.js';
 import * as L from './ledger.js';
 import { hashSeed } from './fair.js';
 import { startWatcher, makeRpc } from './watcher.js';
+import { makeChainlinkPrice, peekPrice } from './price.js';
 import { coinflip } from './games/coinflip.js';
 import { roulette } from './games/roulette.js';
 import { plinko, TABLES as PLINKO_TABLES } from './games/plinko.js';
@@ -24,9 +25,9 @@ const fresh = (db, u) => db.prepare('SELECT * FROM users WHERE id = ?').get(u.id
 export const HANDLERS = {
   'GET /me': (db, u) => {
     const s = L.stats(db, u.id), t = L.tierFor(s.wagered);
-    const minCoins = L.weiToCoins(config.minDepositWei);
+    const minCoins = config.minDepositUsd * config.unitsPerCoin;
     return {
-      balance: u.balance, termsVersion: config.termsVersion,
+      balance: u.balance, unitsPerCoin: config.unitsPerCoin, termsVersion: config.termsVersion,
       attested: !!u.age_verified && u.terms_version === config.termsVersion, locked: !!u.locked_at,
       ...s, tier: t.name, tierIndex: t.index, nextTier: t.next, rakebackRate: t.rakeback,
       rakeback: Math.floor(u.rakeback_milli / 1000), dailyAmount: t.daily,
@@ -45,11 +46,17 @@ export const HANDLERS = {
     return { ok: true, termsVersion: b.termsVersion };
   },
   'POST /lock': (db, u, b) => { L.lockAccount(db, u.id, b.reason); return { ok: true, locked: true }; },
-  'GET /deposit': (db, u) => ({
-    address: L.getDepositAddress(db, u), network: 'Ethereum mainnet', coinsPerEth: config.coinsPerEth,
-    minDepositWei: String(config.minDepositWei), confirmations: config.confirmations,
-    note: 'Send ETH on Ethereum mainnet only (exchanges like Coinbase are fine). Coins are non-refundable and cannot be withdrawn.',
-  }),
+  'GET /deposit': (db, u) => {
+    const address = L.getDepositAddress(db, u);
+    const p = peekPrice(); // null until the first price is read; the deposit address works regardless
+    return {
+      address, network: 'Ethereum mainnet', confirmations: config.confirmations,
+      unitsPerCoin: config.unitsPerCoin, minDepositUsd: config.minDepositUsd,
+      usdPerEth: p ? Number(p) / 1e8 : null,
+      minDepositWei: p ? String(L.minDepositWei(p)) : null,
+      note: '1 coin = $1, credited at the ETH price when your deposit confirms. Send ETH on Ethereum mainnet only (exchanges like Coinbase are fine). Coins are non-refundable and cannot be withdrawn.',
+    };
+  },
   'POST /settings': (db, u, b) => L.updateSettings(db, u.id, b),
   'POST /daily/claim': (db, u) => L.claimDaily(db, u.id),
   'POST /rakeback/claim': (db, u) => L.claimRakeback(db, u.id),
@@ -123,7 +130,12 @@ export function createApp(db) {
 // pathToFileURL makes this check work on Windows paths too.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const db = openDb(config.dbPath);
-  if (config.rpcUrl) startWatcher(db, makeRpc(config.rpcUrl));
+  if (config.rpcUrl) {
+    const getPrice = makeChainlinkPrice(makeRpc(config.rpcUrl));
+    const refresh = () => getPrice().catch((e) => console.error('price:', e.message));
+    refresh(); setInterval(refresh, 60_000);
+    startWatcher(db, makeRpc(config.rpcUrl), getPrice);
+  }
   else console.warn('RPC_URL not set: deposit watcher disabled');
   if (config.pluginKey === 'dev-only-change-me') console.warn('PLUGIN_KEY is not set: using an insecure default');
   setInterval(() => { try { settleJackpot(db); sweepCrash(db); TB.settleTables(db); } catch (e) { console.error('games:', e.message); } }, 1000);

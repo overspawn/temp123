@@ -57,7 +57,7 @@ public final class CrashMenu extends Menu {
         super(p, 6, Theme.ACCENT.text(p, "Crash").decoration(TextDecoration.BOLD, true)
                 .append(Theme.MUTED.text(p, "  ·  bail before it pops").decoration(TextDecoration.BOLD, false)));
         this.plugin = plugin;
-        this.wager = new WagerControl(plugin, p, new int[]{28, 29, 30, 31, 32, 33, 34});
+        this.wager = new WagerControl(plugin, p, new int[]{28, 29, 30, 31, 32, 33, 34}).reopen(this::open);
         inv.setItem(BACK, Items.of(Material.ARROW, Theme.TEXT.text(p, "Back"), List.of()));
         Round r = ROUNDS.get(p.getUniqueId());
         if (r != null && !r.done) r.menu = this;

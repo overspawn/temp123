@@ -46,7 +46,7 @@ public final class MinesMenu extends Menu {
         super(p, 6, Theme.ACCENT.text(p, "Mines").decoration(TextDecoration.BOLD, true)
                 .append(Theme.MUTED.text(p, "  ·  mine ores, dodge TNT").decoration(TextDecoration.BOLD, false)));
         this.plugin = plugin;
-        this.wager = new WagerControl(plugin, p, new int[]{46, 47, 48, 49, 50, 51, 52});
+        this.wager = new WagerControl(plugin, p, new int[]{46, 47, 48, 49, 50, 51, 52}).reopen(this::open);
         inv.setItem(BACK, Items.of(Material.ARROW, Theme.TEXT.text(p, "Back"), List.of()));
         drawBoard(null, null);
         drawSide();

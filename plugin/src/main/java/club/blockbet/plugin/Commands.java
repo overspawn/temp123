@@ -85,7 +85,11 @@ public final class Commands implements CommandExecutor, TabCompleter {
     public void deposit(Player p) {
         plugin.api().then(plugin.api().get(p, "/deposit"), r -> {
             String address = r.get("address").getAsString();
-            String minEth = new BigDecimal(r.get("minDepositWei").getAsString()).movePointLeft(18).stripTrailingZeros().toPlainString();
+            double minUsd = r.get("minDepositUsd").getAsDouble();
+            // The ETH price is read from the chain; it is null until the first reading arrives.
+            boolean priced = !r.get("usdPerEth").isJsonNull();
+            String minEth = !r.get("minDepositWei").isJsonNull()
+                    ? new BigDecimal(r.get("minDepositWei").getAsString()).movePointLeft(18).setScale(4, java.math.RoundingMode.UP).stripTrailingZeros().toPlainString() : null;
             boolean canCopy = ClientVersion.of(p).copyToClipboard();
             // 1.15+ copies straight to the clipboard; older clients get it put in the chat box to copy from.
             ClickEvent<?> click = canCopy ? ClickEvent.copyToClipboard(address) : ClickEvent.suggestCommand(address);
@@ -95,8 +99,11 @@ public final class Commands implements CommandExecutor, TabCompleter {
             p.sendMessage(Component.empty());
             Theme.send(p, Theme.TEXT.text(p, "Your personal deposit address ").append(Theme.MUTED.text(p, "(" + r.get("network").getAsString() + ")")));
             p.sendMessage(Component.text("  ").append(addr));
-            p.sendMessage(Theme.MUTED.text(p, "  1 ETH = ").append(Theme.GOLD.text(p, Fmt.coins(r.get("coinsPerEth").getAsLong()) + " coins"))
-                    .append(Theme.MUTED.text(p, "  ·  min " + minEth + " ETH")));
+            p.sendMessage(Theme.MUTED.text(p, "  1 coin = ").append(Theme.GOLD.text(p, "$1"))
+                    .append(Theme.MUTED.text(p, "  ·  min $" + String.format(java.util.Locale.US, "%.2f", minUsd) + (minEth != null ? " (about " + minEth + " ETH)" : ""))));
+            if (priced) p.sendMessage(Theme.MUTED.text(p, "  ETH is $" + String.format(java.util.Locale.US, "%,.2f", r.get("usdPerEth").getAsDouble())
+                    + " now. You get the dollar value of your ETH at the price when it confirms."));
+            else p.sendMessage(Theme.MUTED.text(p, "  You get the dollar value of your ETH at the price when it confirms."));
             p.sendMessage(Theme.MUTED.text(p, "  Coins arrive after " + r.get("confirmations").getAsInt() + " confirmations (about 3 min)."));
             p.sendMessage(Theme.MUTED.text(p, "  " + r.get("note").getAsString()));
             p.sendMessage(Component.empty());

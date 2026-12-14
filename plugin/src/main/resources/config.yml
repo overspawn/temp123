@@ -2,13 +2,16 @@
 api-url: http://localhost:3000
 plugin-key: change-me
 
-# Chat announcement when someone's net profit on a single bet is at least this many coins.
-big-win-profit: 100000
+# 1 coin = $1. Amounts here are in coins and may have 2 decimals (e.g. 0.10).
 
-# Wager buttons in every game. Must sit inside the backend's limits (backend/src/config.js).
-default-wager: 100
-min-wager: 10
-max-wager: 100000
+# Chat announcement when someone's net profit on a single bet is at least this many coins.
+big-win-profit: 1000
+
+# Wager buttons in every game. Must sit inside the backend's limits (MIN_BET / MAX_BET in
+# backend/src/config.js, which are counted in hundredths of a coin: 10 = 0.10 coins).
+default-wager: 1
+min-wager: 0.10
+max-wager: 1000
 
 # A gentle chat reminder of how long someone has been playing and their net result.
 # There are no play limits; this is only a nudge. 0 turns it off.

@@ -163,6 +163,10 @@ function migrate(db) {
   for (const [col, type] of cols) if (!have.has(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
 
   // Jackpot pots per station ('menu' = the /jackpot menu; physical stations each have their own pot).
+  // Deposits remember the ETH/USD price they were credited at (8 decimals) for auditing.
+  const dp = new Set(db.prepare('PRAGMA table_info(deposits)').all().map((c) => c.name));
+  if (!dp.has('price_e8')) db.exec('ALTER TABLE deposits ADD COLUMN price_e8 TEXT');
+
   const jp = new Set(db.prepare('PRAGMA table_info(jackpot_rounds)').all().map((c) => c.name));
   if (!jp.has('station')) db.exec("ALTER TABLE jackpot_rounds ADD COLUMN station TEXT NOT NULL DEFAULT 'menu'");
 

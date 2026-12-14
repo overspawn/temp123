@@ -40,7 +40,7 @@ public final class JackpotMenu extends Menu {
         super(p, 6, Theme.ACCENT.text(p, "Jackpot").decoration(TextDecoration.BOLD, true)
                 .append(Theme.MUTED.text(p, "  ·  loot the chest").decoration(TextDecoration.BOLD, false)));
         this.plugin = plugin;
-        this.wager = new WagerControl(plugin, p, new int[]{37, 38, 39, 40, 41, 42, 43});
+        this.wager = new WagerControl(plugin, p, new int[]{37, 38, 39, 40, 41, 42, 43}).reopen(this::open);
         inv.setItem(BACK, Items.of(Material.ARROW, Theme.TEXT.text(p, "Back"), List.of()));
         wager.draw(inv, null);
         drawJoin();

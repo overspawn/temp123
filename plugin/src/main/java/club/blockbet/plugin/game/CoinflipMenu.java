@@ -5,6 +5,7 @@ import club.blockbet.plugin.Fmt;
 import club.blockbet.plugin.Theme;
 import club.blockbet.plugin.ui.Items;
 import club.blockbet.plugin.ui.Menu;
+import club.blockbet.plugin.ui.WagerControl;
 import com.google.gson.JsonObject;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -39,11 +40,11 @@ public final class CoinflipMenu extends Menu {
         super(p, 5, Theme.ACCENT.text(p, "Coinflip").decoration(TextDecoration.BOLD, true)
                 .append(Theme.MUTED.text(p, "  ·  gold or iron · 1.92x").decoration(TextDecoration.BOLD, false)));
         this.plugin = plugin;
-        this.wager = plugin.getConfig().getLong("default-wager", 100);
+        this.wager = WagerControl.clamp(plugin, Fmt.units(plugin.getConfig().getDouble("default-wager", 1)));
         inv.setItem(COIN, coin("heads", Theme.MUTED.text(p, "Pick a side and flip")));
         inv.setItem(BACK, Items.of(Material.ARROW, Theme.TEXT.text(p, "Back"), List.of()));
         int[] slots = {28, 29, 30, 32, 33, 34};
-        String[] labels = {"-100", "-10", "½", "x2", "+10", "+100"};
+        String[] labels = {"-10", "-1", "½", "x2", "+1", "+10"};
         for (int i = 0; i < slots.length; i++) {
             boolean up = i >= 3;
             inv.setItem(slots[i], Items.of(up ? Material.LIME_STAINED_GLASS_PANE : Material.RED_STAINED_GLASS_PANE,
@@ -99,22 +100,35 @@ public final class CoinflipMenu extends Menu {
         if (slot == BACK) { if (!busy) new CasinoMenu(plugin, viewer).open(); return; }
         if (busy) return;
         int x = type.isShiftClick() ? 10 : 1;
-        long min = plugin.getConfig().getLong("min-wager", 10), max = plugin.getConfig().getLong("max-wager", 100_000);
+        long min = WagerControl.min(plugin), max = WagerControl.max(plugin);
         switch (slot) {
             case HEADS -> side = "heads";
             case TAILS -> side = "tails";
-            case 28 -> wager -= 100L * x;
-            case 29 -> wager -= 10L * x;
+            case 28 -> wager -= 10L * Fmt.UNITS_PER_COIN * x;
+            case 29 -> wager -= Fmt.UNITS_PER_COIN * x;
             case 30 -> wager /= 2;
+            case 31 -> { typeExact(min, max); return; }
             case 32 -> wager *= 2;
-            case 33 -> wager += 10L * x;
-            case 34 -> wager += 100L * x;
+            case 33 -> wager += Fmt.UNITS_PER_COIN * x;
+            case 34 -> wager += 10L * Fmt.UNITS_PER_COIN * x;
             case FLIP -> { flip(); return; }
             default -> { return; }
         }
         wager = Math.max(min, Math.min(max, wager));
         viewer.playSound(viewer.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.5f);
         redraw();
+    }
+
+    /** Type an exact bet in chat (up to 2 decimals); refused, never rounded, if invalid. */
+    private void typeExact(long min, long max) {
+        plugin.chatPrompt().ask(viewer, "Bet how many coins? (" + Fmt.coins(min) + " to " + Fmt.coins(max) + ", up to 2 decimals)", line -> {
+            long v = Fmt.parseCoins(line);
+            if (v < 0) Theme.send(viewer, Theme.LOSS.text(viewer, "That is not an amount. Use a number like 5 or 2.50."));
+            else if (v < min || v > max) Theme.send(viewer, Theme.LOSS.text(viewer, "Bets are " + Fmt.coins(min) + " to " + Fmt.coins(max) + " coins."));
+            else wager = v;
+            open();
+            redraw();
+        });
     }
 
     private void flip() {

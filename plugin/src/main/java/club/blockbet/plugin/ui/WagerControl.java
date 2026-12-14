@@ -11,30 +11,52 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.Inventory;
 
-/** The shared wager row: -100 -10 ½ [wager] x2 +10 +100 (shift-click for x10). */
+/**
+ * The shared wager row: -10 -1 ½ [wager] x2 +1 +10 (coins; shift-click for x10). Click the
+ * middle to type an exact amount with up to 2 decimals. Internally the wager is in units of 0.01 coin.
+ */
 public final class WagerControl {
     private final BlockBet plugin;
     private final Player p;
     private final int[] slots; // 7 slots, left to right
     private long wager;
+    private Runnable reopen = () -> {};
 
     public WagerControl(BlockBet plugin, Player p, int[] slots) {
         this.plugin = plugin;
         this.p = p;
         this.slots = slots;
-        this.wager = plugin.getConfig().getLong("default-wager", 100);
+        this.wager = clamp(plugin, Fmt.units(plugin.getConfig().getDouble("default-wager", 1)));
     }
 
+    /** What to run after the player typed an amount in chat (re-open the menu). */
+    public WagerControl reopen(Runnable r) { this.reopen = r; return this; }
+
     public long wager() { return wager; }
-    public long min() { return plugin.getConfig().getLong("min-wager", 10); }
-    public long max() { return plugin.getConfig().getLong("max-wager", 100_000); }
+    public long min() { return min(plugin); }
+    public long max() { return max(plugin); }
+    public static long min(BlockBet plugin) { return Fmt.units(plugin.getConfig().getDouble("min-wager", 0.10)); }
+    public static long max(BlockBet plugin) { return Fmt.units(plugin.getConfig().getDouble("max-wager", 1000)); }
+    public static long clamp(BlockBet plugin, long units) { return Math.max(min(plugin), Math.min(max(plugin), units)); }
+
+    /** Ask for an exact amount in chat. Anything that is not a valid amount inside the limits is refused, not rounded. */
+    public void promptExact() {
+        plugin.chatPrompt().ask(p, "Bet how many coins? (" + Fmt.coins(min()) + " to " + Fmt.coins(max()) + ", up to 2 decimals)", line -> {
+            long v = Fmt.parseCoins(line);
+            if (v < 0) Theme.send(p, Theme.LOSS.text(p, "That is not an amount. Use a number like 5 or 2.50."));
+            else if (v < min() || v > max()) Theme.send(p, Theme.LOSS.text(p, "Bets are " + Fmt.coins(min()) + " to " + Fmt.coins(max()) + " coins."));
+            else wager = v;
+            reopen.run();
+        });
+    }
 
     public void draw(Inventory inv, String hint) {
-        String[] labels = {"-100", "-10", "½", null, "x2", "+10", "+100"};
+        String[] labels = {"-10", "-1", "½", null, "x2", "+1", "+10"};
         for (int i = 0; i < 7; i++) {
             if (i == 3) {
                 inv.setItem(slots[i], Items.of(Material.GOLD_NUGGET, Theme.GOLD.text(p, Fmt.coins(wager) + " coins").decoration(TextDecoration.BOLD, true),
-                        hint == null ? List.of(Theme.MUTED.text(p, "Your wager")) : List.of(Theme.MUTED.text(p, "Your wager"), Theme.MUTED.text(p, hint))));
+                        hint == null ? List.of(Theme.MUTED.text(p, "Your wager"), Theme.MUTED.text(p, "Click to type an exact amount"))
+                                : List.of(Theme.MUTED.text(p, "Your wager"), Theme.MUTED.text(p, "Click to type an exact amount"), Theme.MUTED.text(p, hint))));
                 continue;
             }
             boolean up = i > 3;
@@ -48,15 +70,16 @@ public final class WagerControl {
     public boolean click(int slot, ClickType type) {
         int idx = -1;
         for (int i = 0; i < 7; i++) if (slots[i] == slot) idx = i;
-        if (idx < 0 || idx == 3) return idx == 3;
+        if (idx < 0) return false;
+        if (idx == 3) { promptExact(); return true; }
         int x = type.isShiftClick() ? 10 : 1;
         switch (idx) {
-            case 0 -> wager -= 100L * x;
-            case 1 -> wager -= 10L * x;
+            case 0 -> wager -= 10L * Fmt.UNITS_PER_COIN * x;
+            case 1 -> wager -= Fmt.UNITS_PER_COIN * x;
             case 2 -> wager /= 2;
             case 4 -> wager *= 2;
-            case 5 -> wager += 10L * x;
-            case 6 -> wager += 100L * x;
+            case 5 -> wager += Fmt.UNITS_PER_COIN * x;
+            case 6 -> wager += 10L * Fmt.UNITS_PER_COIN * x;
             default -> {}
         }
         wager = Math.max(min(), Math.min(max(), wager));
