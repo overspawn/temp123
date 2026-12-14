@@ -8,11 +8,14 @@ import * as L from '../src/ledger.js';
 import { coinflip } from '../src/games/coinflip.js';
 import { leaderboard, ranks } from '../src/leaderboard.js';
 import { backupNow } from '../src/backup.js';
+// Tests use $10,000 per ETH, so 0.01 ETH = $100 = 100.00 coins = 10,000 units.
+const PRICE = 10_000n * 10n ** 8n;
+config.minDepositUsd = 50; // = 0.005 ETH at this price
 
 function player(db, uuid, coins = 1_000_000) {
   const u = L.getOrCreateUser(db, uuid, uuid.toUpperCase());
   L.attest(db, u.id, config.termsVersion);
-  if (coins) L.creditDeposit(db, u.id, 'seed-' + uuid, BigInt(coins) * 10n ** 12n);
+  if (coins) L.creditDeposit(db, u.id, 'seed-' + uuid, BigInt(coins) * 10n ** 12n, PRICE);
   return u;
 }
 const fixed = (payout) => () => ({ payout, result: 'fixed' });
@@ -44,11 +47,11 @@ test('daily reward: depositors only, once per 24h, scaled by tier', () => {
 test('small deposits add up and are credited once they reach the minimum', () => {
   const db = openDb(); const u = player(db, 's1', 0);
   const w = (eth) => BigInt(Math.round(eth * 1e6)) * 10n ** 12n;
-  assert.equal(L.recordSmallDeposit(db, u.id, 'a', w(0.002)), 0);
-  assert.equal(L.recordSmallDeposit(db, u.id, 'a', w(0.002)), 0); // replay ignored
-  assert.equal(L.recordSmallDeposit(db, u.id, 'b', w(0.002)), 0);
-  assert.equal(L.recordSmallDeposit(db, u.id, 'c', w(0.0015)), 5500);
-  assert.equal(L.recordSmallDeposit(db, u.id, 'd', w(0.001)), 0); // starts a new pile
+  assert.equal(L.recordSmallDeposit(db, u.id, 'a', w(0.002), PRICE), 0);
+  assert.equal(L.recordSmallDeposit(db, u.id, 'a', w(0.002), PRICE), 0); // replay ignored
+  assert.equal(L.recordSmallDeposit(db, u.id, 'b', w(0.002), PRICE), 0);
+  assert.equal(L.recordSmallDeposit(db, u.id, 'c', w(0.0015), PRICE), 5500);
+  assert.equal(L.recordSmallDeposit(db, u.id, 'd', w(0.001), PRICE), 0); // starts a new pile
   assert.equal(db.prepare('SELECT balance FROM users WHERE id=?').get(u.id).balance, 5500);
 });
 

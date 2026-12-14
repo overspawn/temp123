@@ -8,10 +8,24 @@ export const config = {
   host: env.HOST ?? '127.0.0.1',
   dbPath: env.DB_PATH ?? 'blockbet.db',
   pluginKey: env.PLUGIN_KEY ?? 'dev-only-change-me',
-  // 1 ETH buys this many coins. Coins are NOT redeemable for anything.
-  coinsPerEth: num('COINS_PER_ETH', 1_000_000),
+  // 1 coin = $1. A deposit is credited at the ETH/USD price (Chainlink) when it confirms.
+  // Coins are NOT redeemable for anything.
+  // Balances and bets are stored as whole numbers of 1/unitsPerCoin of a coin (default 0.01), so
+  // every amount can have 2 decimals and the integer game math stays exact. The API speaks units.
+  unitsPerCoin: num('UNITS_PER_COIN', 100),
+  price: {
+    // Chainlink ETH/USD aggregator on Ethereum mainnet (8 decimals).
+    feed: env.CHAINLINK_ETH_USD ?? '0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419',
+    cacheMs: num('PRICE_CACHE_MS', 60_000),
+    // The feed updates at least hourly. Older than this and deposits wait instead of crediting.
+    maxAgeSec: num('PRICE_MAX_AGE_SEC', 7_200),
+    // Reject answers outside this range as a sanity check (USD per ETH).
+    minUsd: num('PRICE_MIN_USD', 100),
+    maxUsd: num('PRICE_MAX_USD', 100_000),
+  },
   termsVersion: env.TERMS_VERSION ?? '2026-12-14',
 
+  // Amounts below are in units (100 units = 1 coin = $1): 0.10 coins minimum bet, 1,000 coins maximum.
   minBet: num('MIN_BET', 10),
   maxBet: num('MAX_BET', 100_000),
   // Largest single payout any game may make.
@@ -38,9 +52,9 @@ export const config = {
 
   depositXpub: env.DEPOSIT_XPUB ?? '',
   rpcUrl: env.RPC_URL ?? '',
-  // Minimum deposit. Smaller transfers are not lost: they add up and are credited once
-  // their total reaches the minimum.
-  minDepositWei: BigInt(env.MIN_DEPOSIT_WEI ?? '5000000000000000'), // 0.005 ETH
+  // Minimum deposit in USD. Smaller transfers are not lost: they add up and are credited once
+  // their total value reaches the minimum.
+  minDepositUsd: num('MIN_DEPOSIT_USD', 10),
   // Below this a transfer is treated as spam and ignored entirely.
   dustWei: BigInt(env.DUST_WEI ?? '100000000000000'), // 0.0001 ETH
   lookbackBlocks: num('LOOKBACK_BLOCKS', 50_000),

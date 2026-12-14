@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { creditDeposit, recordSmallDeposit } from './ledger.js';
+import { creditDeposit, recordSmallDeposit, minDepositWei } from './ledger.js';
 
 // Minimal JSON-RPC client. Swap `rpc` in tests.
 export function makeRpc(url) {
@@ -39,7 +39,12 @@ async function transfersTo(rpc, address, fromBlock, toBlock) {
 // For each deposit address: read its balance at the confirmed block (cheap). Only when it
 // changed, fetch the transfers since that address's cursor and credit each one once.
 // Sweeps also change the balance; that just triggers a lookup that finds nothing new.
-export async function scan(db, rpc) {
+// getPrice() returns the ETH/USD price (x1e8, BigInt) or throws. It is only asked for when there is
+// something to credit; if it fails, the scan stops before that address's cursor moves, so the
+// deposit is simply retried on the next scan instead of being credited at a wrong price.
+export async function scan(db, rpc, getPrice) {
+  let price = null;
+  const priceNow = async () => (price ??= await getPrice());
   const head = parseInt(await rpc('eth_blockNumber'), 16);
   const safe = head - config.confirmations;
   const users = db.prepare('SELECT id, deposit_address, deposit_cursor, last_balance FROM users WHERE deposit_address IS NOT NULL').all();
@@ -60,16 +65,17 @@ export async function scan(db, rpc) {
       if (receipts.get(t.hash)?.status !== '0x1') continue;
       const key = t.uniqueId ?? `${t.hash}:${t.category}`;
       // Below the minimum: held until the player's small transfers add up to it.
-      if (wei < config.minDepositWei) { if (recordSmallDeposit(db, u.id, key, wei)) credited++; continue; }
-      if (creditDeposit(db, u.id, key, wei, t.hash)) credited++;
+      const p = await priceNow();
+      if (wei < minDepositWei(p)) { if (recordSmallDeposit(db, u.id, key, wei, p)) credited++; continue; }
+      if (creditDeposit(db, u.id, key, wei, p, t.hash)) credited++;
     }
     db.prepare('UPDATE users SET deposit_cursor = ?, last_balance = ? WHERE id = ?').run(safe, balance, u.id);
   }
   return { checked, credited };
 }
 
-export function startWatcher(db, rpc, intervalMs = 20_000) {
-  const tick = () => scan(db, rpc)
+export function startWatcher(db, rpc, getPrice, intervalMs = 20_000) {
+  const tick = () => scan(db, rpc, getPrice)
     .then((r) => { if (r.credited) console.log(`watcher: credited ${r.credited} deposit(s)`); })
     .catch((e) => console.error('watcher:', e.message));
   tick();

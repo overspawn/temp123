@@ -22,7 +22,7 @@ public final class WorldAccess implements Listener {
 
     public long required(World w) {
         ConfigurationSection s = plugin.getConfig().getConfigurationSection("world-access");
-        return s == null ? 0 : s.getLong(w.getName(), 0);
+        return s == null ? 0 : s.getLong(w.getName(), 0) * Fmt.UNITS_PER_COIN;
     }
 
     public boolean allowed(Player p, World w) {

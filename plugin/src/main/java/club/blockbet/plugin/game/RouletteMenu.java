@@ -47,7 +47,7 @@ public final class RouletteMenu extends Menu {
         super(p, 6, Theme.ACCENT.text(p, "Roulette").decoration(TextDecoration.BOLD, true)
                 .append(Theme.MUTED.text(p, "  ·  pick a block").decoration(TextDecoration.BOLD, false)));
         this.plugin = plugin;
-        this.wager = new WagerControl(plugin, p, new int[]{37, 38, 39, 40, 41, 42, 43});
+        this.wager = new WagerControl(plugin, p, new int[]{37, 38, 39, 40, 41, 42, 43}).reopen(this::open);
         inv.setItem(BACK, Items.of(Material.ARROW, Theme.TEXT.text(p, "Back"), List.of()));
         inv.setItem(POINTER, Items.of(Material.HOPPER, Theme.GOLD.text(p, "▼"), List.of()));
         drawStrip();

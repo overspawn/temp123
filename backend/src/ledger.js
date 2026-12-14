@@ -64,11 +64,23 @@ export function getDepositAddress(db, user) {
   return addr;
 }
 
-export const weiToCoins = (wei) => Number((BigInt(wei) * BigInt(config.coinsPerEth)) / 10n ** 18n);
+// priceE8 = USD per ETH times 1e8 (Chainlink's format), as a BigInt.
+// Units credited = USD value of the deposit in units (default 0.01 coin = $0.01), rounded down.
+export const weiToUnits = (wei, priceE8) =>
+  Number((BigInt(wei) * BigInt(priceE8) * BigInt(config.unitsPerCoin)) / 10n ** 26n);
 
-// Credit a confirmed on-chain deposit exactly once. Returns coins credited, or 0 if seen.
-// key: unique id per transfer. legacyHash: plain tx hash recorded by older versions.
-export function creditDeposit(db, userId, key, wei, legacyHash = null) {
+// Smallest transfer (in wei) worth at least the minimum deposit at this price.
+export function minDepositWei(priceE8) {
+  const cents = BigInt(Math.round(config.minDepositUsd * 100));
+  const d = BigInt(priceE8);
+  return (cents * 10n ** 24n + d - 1n) / d;
+}
+
+// Credit a confirmed on-chain deposit exactly once at the given ETH/USD price.
+// Returns units credited, or 0 if seen. key: unique id per transfer.
+// legacyHash: plain tx hash recorded by older versions.
+export function creditDeposit(db, userId, key, wei, priceE8, legacyHash = null) {
+  if (!priceE8 || BigInt(priceE8) <= 0n) throw new Error('no ETH price: refusing to credit a deposit');
   return tx(db, () => {
     if (db.prepare('SELECT 1 FROM deposits WHERE tx_hash = ?').get(key)) return 0;
     if (legacyHash && legacyHash !== key && db.prepare('SELECT 1 FROM deposits WHERE tx_hash = ?').get(legacyHash)) return 0;
@@ -77,9 +89,9 @@ export function creditDeposit(db, userId, key, wei, legacyHash = null) {
       db.prepare('INSERT INTO deposits (tx_hash,user_id,wei,coins) VALUES (?,?,?,0)').run(key, userId, String(wei));
       return 0;
     }
-    const coins = weiToCoins(wei);
+    const coins = weiToUnits(wei, priceE8);
     if (coins <= 0) return 0;
-    db.prepare('INSERT INTO deposits (tx_hash,user_id,wei,coins) VALUES (?,?,?,?)').run(key, userId, String(wei), coins);
+    db.prepare('INSERT INTO deposits (tx_hash,user_id,wei,coins,price_e8) VALUES (?,?,?,?,?)').run(key, userId, String(wei), coins, String(priceE8));
     db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(coins, userId);
     db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'deposit', ?, ?)").run(userId, coins, key);
     return coins;
@@ -88,15 +100,15 @@ export function creditDeposit(db, userId, key, wei, legacyHash = null) {
 
 // A transfer below the minimum: remember it, and credit all of them together once their
 // total reaches the minimum. Returns coins credited now (0 if still below).
-export function recordSmallDeposit(db, userId, key, wei) {
+export function recordSmallDeposit(db, userId, key, wei, priceE8) {
   return tx(db, () => {
     if (db.prepare('SELECT 1 FROM deposits WHERE tx_hash = ?').get(key)) return 0;
     db.prepare('INSERT OR IGNORE INTO small_deposits (key,user_id,wei) VALUES (?,?,?)').run(key, userId, String(wei));
     const pending = db.prepare('SELECT key, wei FROM small_deposits WHERE user_id = ? AND batch IS NULL ORDER BY key').all(userId);
     const total = pending.reduce((a, p) => a + BigInt(p.wei), 0n);
-    if (total < config.minDepositWei) return 0;
+    if (total < minDepositWei(priceE8)) return 0;
     const batch = 'batch:' + pending.map((p) => p.key).join(',');
-    const coins = creditDeposit(db, userId, batch, total);
+    const coins = creditDeposit(db, userId, batch, total, priceE8);
     db.prepare(`UPDATE small_deposits SET batch = ? WHERE user_id = ? AND batch IS NULL`).run(batch, userId);
     return coins;
   });
@@ -132,7 +144,7 @@ export function recordBet(db, u, game, wager, payout, result, nonce, seedHash, c
 
 export function checkWager(wager) {
   if (!Number.isInteger(wager) || wager < config.minBet || wager > config.maxBet)
-    throw new Error(`wager must be a whole number between ${config.minBet} and ${config.maxBet}`);
+    throw new Error(`wager must be between ${(config.minBet / config.unitsPerCoin).toFixed(2)} and ${(config.maxBet / config.unitsPerCoin).toFixed(2)} coins (2 decimals at most)`);
 }
 
 // One-shot games (coinflip, roulette): debit, play, credit, record, all atomically.
@@ -208,7 +220,7 @@ export function claimDaily(db, userId, now = Date.now()) {
     assertCanPlay(u);
     const s = stats(db, userId);
     // Depositors only: stops alt accounts farming free coins.
-    if (s.deposited < weiToCoins(config.minDepositWei))
+    if (s.deposited < config.minDepositUsd * config.unitsPerCoin)
       throw new Error('the daily reward unlocks after your first deposit');
     if (u.daily_claimed_ms && now - u.daily_claimed_ms < config.dailyCooldownMs)
       throw new Error('daily reward already claimed');

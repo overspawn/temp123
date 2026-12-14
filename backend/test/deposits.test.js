@@ -12,6 +12,9 @@ const root = HDNodeWallet.fromMnemonic(Mnemonic.fromPhrase('test test test test 
 const xpub = root.neuter().extendedKey;
 config.depositXpub = xpub;
 config.confirmations = 2;
+const PRICE = 10_000n * 10n ** 8n; // $10,000 per ETH
+config.minDepositUsd = 50; // = 0.005 ETH at this price
+const getPrice = async () => PRICE;
 
 test('derived addresses are deterministic, unique and match the private-key side', () => {
   const a1 = deriveAddress(xpub, 1);
@@ -79,24 +82,24 @@ test('watcher credits external AND internal (exchange) transfers once, skips dus
   config.confirmations = 2;
   // 0.01 ETH is credited directly. 0.001 + 0.002 + 0.003 are each below the 0.005 minimum,
   // so they are held and credited together (one batch) once their total reaches it.
-  const r = await scan(db, rpc);
+  const r = await scan(db, rpc, getPrice);
   assert.equal(r.credited, 2);
   const bal = () => db.prepare('SELECT balance FROM users WHERE id=?').get(u.id).balance;
   assert.equal(bal(), 10_000 + 1_000 + 2_000 + 3_000);
 
   // Nothing changed: no transfer lookup, no double credit.
   const before = calls.transfers;
-  assert.equal((await scan(db, rpc)).credited, 0);
+  assert.equal((await scan(db, rpc, getPrice)).credited, 0);
   assert.equal(calls.transfers, before);
 
   // Head moves so the previously unconfirmed deposit is now confirmed: credited exactly once.
   chain.head = 110;
-  assert.equal((await scan(db, rpc)).credited, 1);
+  assert.equal((await scan(db, rpc, getPrice)).credited, 1);
   assert.equal(bal(), 26_000);
 
   // Forcing a full rescan (cursor wiped) must not double-credit anything.
   db.prepare('UPDATE users SET deposit_cursor = NULL, last_balance = NULL WHERE id=?').run(u.id);
-  assert.equal((await scan(db, rpc)).credited, 0);
+  assert.equal((await scan(db, rpc, getPrice)).credited, 0);
   assert.equal(bal(), 26_000);
 });
 
@@ -106,11 +109,11 @@ test('deposits recorded by the old watcher (bare tx hash) are not re-credited', 
   attest(db, u.id, config.termsVersion);
   const addr = getDepositAddress(db, db.prepare('SELECT * FROM users WHERE id=?').get(u.id));
   const { creditDeposit } = await import('../src/ledger.js');
-  creditDeposit(db, u.id, '0xold', 10n ** 16n);
+  creditDeposit(db, u.id, '0xold', 10n ** 16n, PRICE);
   const { rpc } = fakeAlchemy({ head: 100, transfers: [
     { hash: '0xold', block: 10, to: addr, asset: 'ETH', category: 'external', uniqueId: '0xold:external', rawContract: { value: '0x' + (10n ** 16n).toString(16) } },
   ] });
-  assert.equal((await scan(db, rpc)).credited, 0);
+  assert.equal((await scan(db, rpc, getPrice)).credited, 0);
   assert.equal(db.prepare('SELECT balance FROM users WHERE id=?').get(u.id).balance, 10_000);
 });
 

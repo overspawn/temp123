@@ -48,7 +48,7 @@ Goal: even if an owner's or staff Minecraft account is hijacked, it cannot creat
 - If coins ever need fixing by hand (a bug), do it as a reviewed database script on the server, never as an in-game command.
 
 ## Responsible play (owner decision)
-No play or deposit limits. Players get a chat reminder every `reminder-minutes` (default 60) with time played, amount wagered and net result. `/selfexclude` permanently locks the account. Minimum deposit 0.005 ETH; smaller transfers add up and credit once they reach it; below 0.0001 ETH is ignored as dust.
+No play or deposit limits. Players get a chat reminder every `reminder-minutes` (default 60) with time played, amount wagered and net result. `/selfexclude` permanently locks the account. Minimum deposit $10 (`MIN_DEPOSIT_USD`); smaller transfers add up and credit once their total value reaches it; below 0.0001 ETH is ignored as dust.
 
 ## Deposits (TODO)
 1. Derive a unique deposit address per user from an HD wallet **xpub**. The server holds only the public key. Keep the seed offline.
@@ -59,7 +59,7 @@ No play or deposit limits. Players get a chat reminder every `reminder-minutes` 
 
 ### Deposit setup (implemented in `backend/src/hd.js` and `watcher.js`)
 1. Generate a wallet **offline** (hardware wallet or air-gapped machine). Export only the account-level **xpub** for `m/44'/60'/0'` and set it as `DEPOSIT_XPUB`. Never put the seed or any private key on the server.
-2. Set `RPC_URL` to an **Alchemy** Ethereum mainnet URL. Optionally tune `CONFIRMATIONS` (default 12) and `MIN_DEPOSIT_WEI` (default 0.001 ETH).
+2. Set `RPC_URL` to an **Alchemy** Ethereum mainnet URL. Optionally tune `CONFIRMATIONS` (default 12) and `MIN_DEPOSIT_USD` (default 10). Deposits are valued in USD at the Chainlink ETH/USD feed (`CHAINLINK_ETH_USD`, read through the same RPC); 1 coin = $1. If the feed is down, stale (over `PRICE_MAX_AGE_SEC`, default 2h) or outside `PRICE_MIN_USD`..`PRICE_MAX_USD`, deposits wait and credit once it recovers.
 3. `GET /deposit` assigns the user's address (derived from their user id) after they accept the terms. Every ~20s the watcher reads each address's balance at head minus confirmations; when it changed, it asks Alchemy (`alchemy_getAssetTransfers`) for all ETH transfers into that address, **including internal transfers from contracts** (Coinbase and most exchanges send this way), checks the transaction succeeded, and credits each transfer once.
 4. Sweep funds with `backend/scripts/sweep.js`. It defaults to a dry run. With `--send` it asks you to confirm the safe address and type the deposit seed (hidden, never stored), checks the seed against every address, then moves each balance minus gas to `SAFE_ADDRESS`.
 5. `RPC_URL` must be an **Alchemy** Ethereum mainnet URL (the transfers API is Alchemy-specific). The first check of an address looks back `LOOKBACK_BLOCKS` (default 50,000, about 7 days); set `WATCHER_START_BLOCK` to rescan from a specific block.

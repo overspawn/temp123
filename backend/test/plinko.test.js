@@ -4,11 +4,14 @@ import { openDb } from '../src/db.js';
 import { config } from '../src/config.js';
 import * as L from '../src/ledger.js';
 import { plinko, plinkoPath, TABLES } from '../src/games/plinko.js';
+// Tests use $10,000 per ETH, so 0.01 ETH = $100 = 100.00 coins = 10,000 units.
+const PRICE = 10_000n * 10n ** 8n;
+config.minDepositUsd = 50; // = 0.005 ETH at this price
 
 function player(db, uuid, coins = 10_000_000) {
   const u = L.getOrCreateUser(db, uuid, uuid.toUpperCase());
   L.attest(db, u.id, config.termsVersion);
-  L.creditDeposit(db, u.id, 'seed-' + uuid, BigInt(coins) * 10n ** 12n);
+  L.creditDeposit(db, u.id, 'seed-' + uuid, BigInt(coins) * 10n ** 12n, PRICE);
   return u;
 }
 const C = (n, k) => { let r = 1; for (let i = 0; i < k; i++) r = r * (n - i) / (i + 1); return r; };

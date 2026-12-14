@@ -17,7 +17,7 @@ public final class BigWins {
     }
 
     public void maybeAnnounce(String winnerName, String game, long profit, Player winner) {
-        long threshold = plugin.getConfig().getLong("big-win-profit", 100_000);
+        long threshold = Fmt.units(plugin.getConfig().getDouble("big-win-profit", 1000));
         if (profit < threshold) return;
         for (Player p : Bukkit.getOnlinePlayers()) {
             Theme.send(p, Theme.GOLD.text(p, "★ ").append(Theme.TEXT.text(p, winnerName))

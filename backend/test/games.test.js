@@ -8,11 +8,14 @@ import { roulette, colorOf } from '../src/games/roulette.js';
 import { crashPoint, startCrash, crashStatus, cashOutCrash, msToReach, multiplierAt, sweepCrash } from '../src/games/crash.js';
 import { startMines, revealMine, cashOutMines, minesMultiplier, placeMines, openMines } from '../src/games/mines.js';
 import { joinJackpot, settleJackpot, jackpotView } from '../src/games/jackpot.js';
+// Tests use $10,000 per ETH, so 0.01 ETH = $100 = 100.00 coins = 10,000 units.
+const PRICE = 10_000n * 10n ** 8n;
+config.minDepositUsd = 50; // = 0.005 ETH at this price
 
 function player(db, uuid, coins = 1_000_000) {
   const u = L.getOrCreateUser(db, uuid, uuid.toUpperCase());
   L.attest(db, u.id, config.termsVersion);
-  if (coins) L.creditDeposit(db, u.id, 'seed-' + uuid, BigInt(coins) * 10n ** 12n); // 1 coin = 1e12 wei
+  if (coins) L.creditDeposit(db, u.id, 'seed-' + uuid, BigInt(coins) * 10n ** 12n, PRICE); // 1 coin = 1e12 wei
   return u;
 }
 const bal = (db, u) => db.prepare('SELECT balance FROM users WHERE id=?').get(u.id).balance;

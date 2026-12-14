@@ -13,7 +13,7 @@
 ## Money
 - Revenue: house edge plus bonuses.
 - Bonuses: daily login reward, rakeback tied to VIP ranks. (No deposit match, no referrals.)
-- Coin rate fixed server-side (`COINS_PER_ETH`).
+- 1 coin = $1. Deposits are credited at the Chainlink ETH/USD price when they confirm (`backend/src/price.js`); the price used is stored on each deposit. Balances and bets are whole numbers of 0.01 coin (`UNITS_PER_COIN`), shown with 2 decimals.
 
 ## Accounts and safety
 - 18+ by self-attestation popup (no KYC), versioned terms, audit log. Built.
