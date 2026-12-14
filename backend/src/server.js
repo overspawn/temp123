@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { pathToFileURL } from 'node:url';
 import { config } from './config.js';
 import { openDb } from './db.js';
 import { getOrCreateUser, placeBet, attest, lockAccount, getDepositAddress } from './ledger.js';
@@ -61,7 +62,8 @@ export function createApp(db) {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// pathToFileURL makes this check work on Windows paths too.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const db = openDb(config.dbPath);
   if (config.rpcUrl) startWatcher(db, makeRpc(config.rpcUrl));
   else console.warn('RPC_URL not set: deposit watcher disabled');
