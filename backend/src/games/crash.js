@@ -1,3 +1,4 @@
+import { payoutAt } from '../fair.js';
 import { config } from '../config.js';
 import { roll } from '../fair.js';
 import { openRound, getRound, settleRound } from '../ledger.js';
@@ -30,7 +31,7 @@ export function crashStatus(db, roundId, userId, now = Date.now()) {
   const elapsed = now - r.created_ms;
   if (r.status === 'open') {
     if (auto && auto <= crash && elapsed >= msToReach(auto)) {
-      const s = settleRound(db, r.id, r.wager * auto, `cashed ${auto}x / crash ${crash}x`, { ...r.state, cashedAt: auto });
+      const s = settleRound(db, r.id, payoutAt(r.wager, auto), `cashed ${auto}x / crash ${crash}x`, { ...r.state, cashedAt: auto });
       return { status: 'cashed', multiplier: auto, crash, payout: s.payout, balance: s.balance };
     }
     if (elapsed >= msToReach(crash)) {
@@ -40,7 +41,7 @@ export function crashStatus(db, roundId, userId, now = Date.now()) {
     return { status: 'running', elapsedMs: elapsed, multiplier: multiplierAt(elapsed), growthPerSec: G(), autoCashout: auto };
   }
   const fin = getRound(db, roundId).state;
-  return fin.cashedAt ? { status: 'cashed', multiplier: fin.cashedAt, crash, payout: Math.floor(r.wager * fin.cashedAt) }
+  return fin.cashedAt ? { status: 'cashed', multiplier: fin.cashedAt, crash, payout: payoutAt(r.wager, fin.cashedAt) }
                       : { status: 'crashed', crash, payout: 0 };
 }
 
@@ -49,7 +50,7 @@ export function cashOutCrash(db, roundId, userId, now = Date.now()) {
   if (st.status !== 'running') return st; // already crashed or auto-cashed
   const r = getRound(db, roundId, userId);
   const m = multiplierAt(now - r.created_ms);
-  const s = settleRound(db, r.id, r.wager * m, `cashed ${m}x / crash ${r.state.crash}x`, { ...r.state, cashedAt: m });
+  const s = settleRound(db, r.id, payoutAt(r.wager, m), `cashed ${m}x / crash ${r.state.crash}x`, { ...r.state, cashedAt: m });
   return { status: 'cashed', multiplier: m, crash: r.state.crash, payout: s.payout, balance: s.balance };
 }
 

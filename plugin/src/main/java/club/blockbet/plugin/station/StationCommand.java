@@ -65,7 +65,7 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
 
     private void usage(Player p) {
         Theme.send(p, Theme.TEXT.text(p, "Physical stations"));
-        p.sendMessage(Theme.MUTED.text(p, "  /bbstation place <coinflip|roulette|crash|mines|jackpot> [id]  builds it in front of you"));
+        p.sendMessage(Theme.MUTED.text(p, "  /bbstation place <coinflip|roulette|crash|mines|jackpot|plinko> [id]  builds it in front of you"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation remove [id]   (nearest if no id)"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation rebuild [id]  repairs the blocks"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation list"));

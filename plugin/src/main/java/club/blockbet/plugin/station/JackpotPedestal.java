@@ -24,10 +24,10 @@ import org.bukkit.entity.Player;
  * other pedestals). Click the chest to throw coins in; when the timer ends one entrant loots it,
  * weighted by stake.
  *
- *   z=1: gold block (0,0), chest on top (0,1) facing the player; lanterns on gilded pillars at x=±2
+ *   stepped gold dais (z=1..7), loot chest at (0,2,3) facing the player, beacon behind it at (0,2,5),
+ *   gilded pillars with lanterns at the four corners
  */
 public final class JackpotPedestal extends Station {
-    private static final List<String> NONE = List.of("-");
     private final Holo holo;
     private JsonObject state;
     private long stateAt, lastSeen = -1, showUntil;
@@ -36,19 +36,25 @@ public final class JackpotPedestal extends Station {
 
     public JackpotPedestal(BlockBet plugin, String id, Location origin, BlockFace facing) {
         super(plugin, id, "jackpot", origin, facing);
-        holo = new Holo(loc(0, 3.6, 1));
+        holo = new Holo(loc(0, 5.4, 3));
     }
 
     @Override protected void layout() {
-        set(0, 0, 1, Material.GOLD_BLOCK);
+        // stepped dais: blackstone with gold trim, a gold top tier, the loot chest in front and a
+        // beacon behind it (gold beam when it can see the sky), gilded pillars with lanterns
+        for (int x = -3; x <= 3; x++) for (int z = 1; z <= 7; z++)
+            set(x, 0, z, (Math.abs(x) == 3 || z == 1 || z == 7) ? Material.GOLD_BLOCK : Material.POLISHED_BLACKSTONE_BRICKS);
+        for (int x = -2; x <= 2; x++) for (int z = 2; z <= 6; z++) set(x, 1, z, Material.GOLD_BLOCK);
         org.bukkit.block.data.type.Chest chest = (org.bukkit.block.data.type.Chest) Material.CHEST.createBlockData();
         chest.setFacing(front()); chest.setType(Type.SINGLE);
-        set(0, 1, 1, chest);
-        for (int x : new int[]{-1, 1}) set(x, 0, 1, Material.POLISHED_BLACKSTONE_BRICKS);
-        for (int x : new int[]{-2, 2}) {
-            set(x, 0, 1, Material.CHISELED_QUARTZ_BLOCK);
-            set(x, 1, 1, Material.GILDED_BLACKSTONE);
-            set(x, 2, 1, Material.SEA_LANTERN);
+        set(0, 2, 3, chest);
+        set(0, 2, 5, Material.BEACON);
+        set(0, 3, 5, Material.YELLOW_STAINED_GLASS);
+        for (int x : new int[]{-3, 3}) for (int z : new int[]{1, 7}) {
+            set(x, 1, z, Material.CHISELED_QUARTZ_BLOCK);
+            set(x, 2, z, Material.GILDED_BLACKSTONE);
+            set(x, 3, z, Material.GILDED_BLACKSTONE);
+            set(x, 4, z, Material.SEA_LANTERN);
         }
     }
 
@@ -66,14 +72,14 @@ public final class JackpotPedestal extends Station {
                     if (en.get("uuid").getAsString().equals(pl.getUniqueId().toString())) chance = en.get("chance").getAsDouble();
                 }
                 pl.playSound(pl.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 0.8f);
-                world.playSound(loc(0, 1.5, 1), Sound.BLOCK_CHEST_OPEN, 0.5f, 1.3f);
+                world.playSound(loc(0, 2.5, 3), Sound.BLOCK_CHEST_OPEN, 0.5f, 1.3f);
                 Theme.send(pl, Theme.MUTED.text(pl, "Threw " + Fmt.coins(wager) + " coins in the chest. Your chance: " + String.format("%.1f%%", chance * 100)));
             }, err -> Theme.send(pl, Theme.LOSS.text(pl, CoinflipTable.cap(err))));
         }).open();
     }
 
     private void lid(boolean open) {
-        if (at(0, 1, 1).getState() instanceof Chest c) { if (open) c.open(); else c.close(); }
+        if (at(0, 2, 3).getState() instanceof Chest c) { if (open) c.open(); else c.close(); }
     }
 
     private void onState(JsonObject s, long now) {
@@ -86,7 +92,7 @@ public final class JackpotPedestal extends Station {
         JsonObject last = s.getAsJsonObject("last");
         String winner = last.get("winner").isJsonNull() ? "Player" : last.get("winner").getAsString();
         long payout = last.get("payout").getAsLong(), pot = last.get("pot").getAsLong(), stake = last.get("winnerStake").getAsLong();
-        Location c = loc(0, 1.5, 1);
+        Location c = loc(0, 2.5, 3);
         lid(true);
         world.playSound(c, Sound.BLOCK_CHEST_OPEN, 1f, 1f);
         world.playSound(c, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
@@ -108,6 +114,9 @@ public final class JackpotPedestal extends Station {
 
     @Override public void tick(long now) {
         poll(now, 1000, "/table/jackpot", s -> onState(s, now), "station", id);
+        JsonObject live = round();
+        if (live != null && !live.get("endsInMs").isJsonNull() && now % 400 < 100)   // countdown: sparks rise from the chest
+            world.spawnParticle(Particle.END_ROD, loc(0, 3.2, 3), 3, 0.25, 0.1, 0.25, 0.03);
         if (now < showUntil) { holo.set(winLines); return; }
         JsonObject r = round();
         List<Component> lines = new ArrayList<>(List.of(title("JACKPOT")));

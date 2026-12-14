@@ -13,6 +13,7 @@ Paper 26.4 (Java 25). Players can join from 1.8.9 to 26.4 through ViaVersion + V
   - `/mines` mine stone; safe tiles show ores that get richer as the multiplier grows; mines are TNT. Unfinished rounds resume.
   - `/roulette` European wheel as redstone (red), coal (black) and emerald (green) blocks; the strip scrolls in wheel order.
   - `/jackpot` everyone throws coins into one loot chest; your chance = your share. Players in the round are told who won.
+  - `/plinko` drop a ball through 8 rows of pegs into 9 bins; low / medium / high risk (edges pay up to 5.43x / 12.6x / 28.1x).
   Every game settles on the backend first; animations only reveal the real result.
 - **Physical stations**: every game also has an in-world version that the plugin builds (see below).
 - `/leaderboard` (`/lb`) High Scores: All Time / Last Month / Last Week / Last 24 Hours, six boards, podium, pages, your ranks, search by name (`/lb <name>`).
@@ -29,7 +30,7 @@ Paper 26.4 (Java 25). Players can join from 1.8.9 to 26.4 through ViaVersion + V
 Owners build in-world versions of the games with `/bbstation` (permission `blockbet.stations`, default op).
 Stand where players should stand, face north, south, east or west, and run:
 ```
-/bbstation place <coinflip|roulette|crash|mines|jackpot> [id]
+/bbstation place <coinflip|roulette|crash|mines|jackpot|plinko> [id]
 /bbstation remove [id]      (nearest station if no id; any running round still settles on its own)
 /bbstation rebuild [id]     (puts the blocks back after a layout update or griefing)
 /bbstation list
@@ -39,11 +40,14 @@ one block between stations. Station blocks can't be broken, burned, blown up or 
 
 | Station | How it plays |
 |---|---|
-| Coinflip table | Click gold or iron to open a challenge; someone else clicks to take the other side. Player vs player. |
-| Roulette board | Click a redstone, emerald or coal pad to bet. The first bet starts a 15 s window; one spin pays everyone at that board. |
-| Crash tower | Click the launch pad to join (optional auto cash-out). One shared rocket: the light climbs the glass; click the pad again to cash out before it pops. |
-| Mines wall | One player per board, others watch. Click stone to mine it, click the gold block to cash out. Leave mid-round and the round waits for you at any mines board. |
-| Jackpot pedestal | Click the chest to throw coins in. Each pedestal has its own pot, separate from `/jackpot`. |
+| Coinflip | A 3x3 coin in a quartz arch between a gold podium and an iron podium. Click a podium to open a challenge; someone else clicks to take the other side. The coin flips edge-on between faces. Player vs player. |
+| Roulette wheel | A standing wheel (about 15 blocks across) with 37 pockets; a quartz ball rolls around it while the gold spokes turn. Click a redstone, emerald or coal pad to bet. The first bet starts a 15 s window; one spin pays everyone at that wheel. |
+| Crash tower | A 3-wide glass shaft with multiplier marks (1.5x to 10x). Click the launch pad to join (optional auto cash-out). One shared rocket climbs the shaft with a flame trail; click the pad again to cash out before it pops red. |
+| Mineshaft (mines) | A 5x5 stone wall in an oak mineshaft frame. One player per board, others watch. Click stone to mine it, click the gold block to cash out. Leave mid-round and the round waits for you at any mines board. |
+| Jackpot dais | A stepped gold dais with the loot chest, a beacon behind it and gilded pillars. Click it to throw coins in. Each dais has its own pot, separate from `/jackpot`. |
+| Plinko board | A 19x14 peg wall. Click the low, medium or high risk pedestal; a gold ball drops from the hopper and bounces into a bin. Many balls can drop at once. |
+
+Builds are large (the roulette wheel needs about 17x16 blocks and 9 blocks of depth; plinko 19x14 and 7 deep), so pick open space.
 
 Clicking a station opens a small chest menu (wager, side, settings) that works on every client version; the
 result then plays out in the world for everyone watching. Odds and payouts are exactly the menu games' ones.

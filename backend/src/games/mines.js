@@ -1,3 +1,4 @@
+import { payoutAt } from '../fair.js';
 import { config } from '../config.js';
 import { roll } from '../fair.js';
 import { openRound, getRound, saveRoundState, settleRound, tx } from '../ledger.js';
@@ -63,7 +64,7 @@ export function cashOutMines(db, roundId, userId) {
     const k = r.state.revealed.length;
     if (k === 0) throw new Error('reveal at least one tile first');
     const m = minesMultiplier(r.state.count, k);
-    const s = settleRound(db, r.id, r.wager * m, `cashed ${m}x after ${k}`, r.state);
+    const s = settleRound(db, r.id, payoutAt(r.wager, m), `cashed ${m}x after ${k}`, r.state);
     return { ...view(r), safe: true, cashed: true, minesAt: r.state.mines, payout: s.payout, balance: s.balance, over: true };
   });
 }

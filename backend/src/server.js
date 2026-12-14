@@ -7,6 +7,7 @@ import { hashSeed } from './fair.js';
 import { startWatcher, makeRpc } from './watcher.js';
 import { coinflip } from './games/coinflip.js';
 import { roulette } from './games/roulette.js';
+import { plinko, TABLES as PLINKO_TABLES } from './games/plinko.js';
 import { startCrash, crashStatus, cashOutCrash, sweepCrash } from './games/crash.js';
 import { startMines, revealMine, cashOutMines, openMines } from './games/mines.js';
 import { joinJackpot, settleJackpot, jackpotView } from './games/jackpot.js';
@@ -56,6 +57,8 @@ export const HANDLERS = {
   // Menu games refuse to start while a physical game is open for this player (and the reverse below).
   'POST /bet/coinflip': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'coinflip', b.wager, coinflip(b.side, b.wager)),
   'POST /bet/roulette': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'roulette', b.wager, roulette(b.color, b.wager)),
+  'POST /bet/plinko': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager)),
+  'GET /plinko/tables': () => ({ rows: 8, tables: PLINKO_TABLES }),
   'POST /bet/crash/start': (db, u, b) => menuGame(db, u) && startCrash(db, u.id, b.wager, b.autoCashout ?? null),
   'GET /bet/crash/status': (db, u, b, q) => crashStatus(db, Number(q.get('roundId')), u.id),
   'POST /bet/crash/cashout': (db, u, b) => cashOutCrash(db, b.roundId, u.id),
@@ -73,6 +76,7 @@ export const HANDLERS = {
   'POST /table/crash/cashout': (db, u, b) => TB.cashOutTableCrash(db, u.id, b.station),
   'POST /table/coinflip/open': (db, u, b) => tableGame(db, u) && TB.openTableCoinflip(db, u.id, b.station, b.side, b.wager),
   'POST /table/coinflip/join': (db, u, b) => tableGame(db, u) && TB.joinTableCoinflip(db, u.id, b.station),
+  'POST /table/plinko': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager)),
   'POST /table/coinflip/cancel': (db, u, b) => TB.cancelTableCoinflip(db, u.id, b.station),
   'POST /table/mines/start': (db, u, b) => tableGame(db, u) && startMines(db, u.id, b.wager, b.mines, true),
   'GET /table/mines/open': (db, u) => ({ round: openMines(db, u.id, true) }),

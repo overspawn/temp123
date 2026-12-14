@@ -19,11 +19,11 @@ import org.bukkit.entity.Player;
  * Player-vs-player coinflip table. One player opens a challenge (gold or iron + wager), another
  * takes the other side for the same amount. The coin block spins, the winner gets 1.92x.
  *
- *   front view (z=1):   [gold]  [coin]  [iron]     coin = gold/iron block on an obsidian stand
- *                       [quartz][obsid.][quartz]
+ *   floor: quartz checkerboard with a gold border; gold podium at x=-4, iron podium at x=4 (z=1)
+ *   z=3:   a 3x3 coin in a quartz arch; flipping shows it edge-on between faces
  */
 public final class CoinflipTable extends Station {
-    private final Holo holo;
+    private final Holo holo, sideL, sideR;
     private JsonObject state;
     private long lastSeen = -1;
     private int spin = -1;
@@ -33,16 +33,38 @@ public final class CoinflipTable extends Station {
 
     public CoinflipTable(BlockBet plugin, String id, Location origin, BlockFace facing) {
         super(plugin, id, "coinflip", origin, facing);
-        holo = new Holo(loc(0, 3.3, 1));
+        holo = new Holo(loc(0, 8.6, Z));
+        sideL = new Holo(loc(-4, 3.6, 1)); sideR = new Holo(loc(4, 3.6, 1));
     }
 
+    private static final int Z = 3;         // coin plane
+    private int phase;                      // 0 gold face, 1 edge, 2 iron face, 3 edge
+
     @Override protected void layout() {
-        for (int x = -2; x <= 2; x++) set(x, 0, 1, x == 0 ? Material.OBSIDIAN : Material.QUARTZ_BLOCK);
-        set(-1, 1, 1, Material.GOLD_BLOCK);
-        set(1, 1, 1, Material.IRON_BLOCK);
-        set(0, 1, 1, Material.GOLD_BLOCK); // the coin
-        set(-2, 1, 1, Material.SEA_LANTERN);
-        set(2, 1, 1, Material.SEA_LANTERN);
+        for (int x = -5; x <= 5; x++) for (int z = 1; z <= 4; z++)
+            set(x, 0, z, (Math.abs(x) == 5 || z == 4) ? Material.GOLD_BLOCK : (x + z) % 2 == 0 ? Material.QUARTZ_BLOCK : Material.SMOOTH_QUARTZ);
+        // podiums: gold side on the left, iron side on the right
+        set(-4, 1, 1, Material.GOLD_BLOCK); set(-4, 2, 1, Material.GOLD_BLOCK);
+        set(4, 1, 1, Material.IRON_BLOCK); set(4, 2, 1, Material.IRON_BLOCK);
+        // arch around the coin
+        for (int y = 1; y <= 5; y++) { set(-3, y, Z, Material.QUARTZ_PILLAR); set(3, y, Z, Material.QUARTZ_PILLAR); }
+        for (int x = -3; x <= 3; x++) set(x, 6, Z, x == 0 ? Material.GOLD_BLOCK : Material.QUARTZ_BLOCK);
+        set(-3, 7, Z, Material.SEA_LANTERN); set(3, 7, Z, Material.SEA_LANTERN);
+        set(0, 1, Z, Material.OBSIDIAN);
+        for (int x = -1; x <= 1; x++) for (int y = 2; y <= 4; y++) set(x, y, Z, Material.GOLD_BLOCK);
+    }
+
+    /** Draw the coin: a 3x3 face, or edge-on (only the middle column) between faces. */
+    private void coin(int ph) {
+        phase = ph;
+        for (int x = -1; x <= 1; x++) for (int y = 2; y <= 4; y++) {
+            Material m = switch (ph) {
+                case 0 -> Material.GOLD_BLOCK;
+                case 2 -> Material.IRON_BLOCK;
+                default -> x == 0 ? Material.SMOOTH_STONE : Material.AIR;
+            };
+            paint(x, y, Z, m);
+        }
     }
 
     private static String face(String side) { return side.equals("heads") ? "Gold" : "Iron"; }
@@ -64,7 +86,7 @@ public final class CoinflipTable extends Station {
     }
 
     private void openChallenge(Player p, Block b) {
-        String pre = b.equals(at(-1, 1, 1)) ? "heads" : b.equals(at(1, 1, 1)) ? "tails" : null;
+        String pre = (b.equals(at(-4, 1, 1)) || b.equals(at(-4, 2, 1))) ? "heads" : (b.equals(at(4, 1, 1)) || b.equals(at(4, 2, 1))) ? "tails" : null;
         new BetMenu(plugin, p, "Coinflip table", List.of(
                 new BetMenu.Option("heads", Material.GOLD_BLOCK, Theme.GOLD, "Gold"),
                 new BetMenu.Option("tails", Material.IRON_BLOCK, Theme.TEXT, "Iron")), pre, null, "OPEN CHALLENGE", (pl, side, s, wager) -> {
@@ -107,15 +129,16 @@ public final class CoinflipTable extends Station {
         int[] flips = {1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 22, 27, 33, 40};
         boolean flip = false; for (int f : flips) if (f == spin) flip = true;
         if (flip) {
-            Block coin = at(0, 1, 1);
-            paint(0, 1, 1, coin.getType() == Material.GOLD_BLOCK ? Material.IRON_BLOCK : Material.GOLD_BLOCK);
-            world.playSound(loc(0, 1.5, 1), Sound.BLOCK_ANVIL_LAND, 0.25f, 1.6f + spin * 0.01f);
+            coin((phase + 1) % 4);
+            if (phase % 2 == 0) world.playSound(loc(0, 3, Z), Sound.BLOCK_ANVIL_LAND, 0.25f, 1.6f + spin * 0.01f);
+            world.spawnParticle(Particle.END_ROD, loc(0, 3.5, Z - 0.6), 3, 0.6, 0.6, 0.1, 0.01);
         }
         holo.set(List.of(title("COINFLIP"), line(Theme.TEXT, "Flipping...")));
         if (spin < 46) return;
-        paint(0, 1, 1, spinResult.equals("heads") ? Material.GOLD_BLOCK : Material.IRON_BLOCK);
-        world.spawnParticle(Particle.FIREWORK, loc(0, 1.6, 1), 30, 0.3, 0.3, 0.3, 0.05);
-        world.playSound(loc(0, 1.5, 1), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.2f);
+        coin(spinResult.equals("heads") ? 0 : 2);
+        world.spawnParticle(Particle.FIREWORK, loc(0, 3.5, Z - 0.8), 50, 0.8, 0.8, 0.2, 0.08);
+        world.playSound(loc(0, 3, Z), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.2f);
+        world.playSound(loc(0, 3, Z), Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.9f, 1f);
         List<Component> lines = new ArrayList<>(List.of(title("COINFLIP"), line(Theme.GOLD, face(spinResult) + " wins!")));
         for (var e : pendingLast.getAsJsonArray("bets")) {
             JsonObject b = e.getAsJsonObject();
@@ -132,7 +155,9 @@ public final class CoinflipTable extends Station {
         if (now < showResultUntil) { holo.set(resultLines); return; }
         JsonObject round = state == null || state.get("round").isJsonNull() ? null : state.getAsJsonObject("round");
         if (round == null) {
-            holo.set(List.of(title("COINFLIP"), line(Theme.MUTED, "Player vs player  ·  win 1.92x"), line(Theme.WIN, "Click to open a challenge")));
+            holo.set(List.of(title("COINFLIP"), line(Theme.MUTED, "Player vs player  ·  win 1.92x"), line(Theme.WIN, "Click a podium to open a challenge")));
+            sideL.set(List.of(Theme.GOLD.text(null, "GOLD").decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true), line(Theme.MUTED, "click to bet gold")));
+            sideR.set(List.of(Theme.TEXT.text(null, "IRON").decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true), line(Theme.MUTED, "click to bet iron")));
             return;
         }
         JsonObject first = round.getAsJsonArray("bets").get(0).getAsJsonObject();
@@ -140,8 +165,12 @@ public final class CoinflipTable extends Station {
         holo.set(List.of(title("COINFLIP"),
                 line(Theme.TEXT, name(first) + " bets " + Fmt.coins(first.get("wager").getAsLong()) + " on " + face(side)),
                 line(Theme.WIN, "Click to take " + face(side.equals("heads") ? "tails" : "heads"))));
-        paint(0, 1, 1, side.equals("heads") ? Material.GOLD_BLOCK : Material.IRON_BLOCK);
+        if (spin < 0 && phase != (side.equals("heads") ? 0 : 2)) coin(side.equals("heads") ? 0 : 2);
+        sideL.set(List.of(Theme.GOLD.text(null, "GOLD").decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true),
+                line(side.equals("heads") ? Theme.TEXT : Theme.WIN, side.equals("heads") ? name(first) : "click to take")));
+        sideR.set(List.of(Theme.TEXT.text(null, "IRON").decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true),
+                line(side.equals("tails") ? Theme.TEXT : Theme.WIN, side.equals("tails") ? name(first) : "click to take")));
     }
 
-    @Override public void removeHolos() { holo.remove(); }
+    @Override public void removeHolos() { holo.remove(); sideL.remove(); sideR.remove(); }
 }

@@ -12,3 +12,9 @@ export function roll(serverSeed, clientSeed, nonce, cursor = 0) {
   const h = createHmac('sha256', serverSeed).update(msg).digest();
   return h.readUIntBE(0, 6) / 2 ** 48;
 }
+
+// Coins paid for a wager at a multiplier with 2 decimals, in exact integer math.
+// (wager * 0.29 in floating point is 28.999..., which would floor to one coin short.)
+export function payoutAt(wager, multiplier) {
+  return Math.floor((wager * Math.round(multiplier * 100)) / 100);
+}

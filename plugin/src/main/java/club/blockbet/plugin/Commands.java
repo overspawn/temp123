@@ -4,6 +4,7 @@ import club.blockbet.plugin.game.CasinoMenu;
 import club.blockbet.plugin.game.CoinflipMenu;
 import club.blockbet.plugin.game.CrashMenu;
 import club.blockbet.plugin.game.JackpotMenu;
+import club.blockbet.plugin.game.PlinkoMenu;
 import club.blockbet.plugin.game.MinesMenu;
 import club.blockbet.plugin.game.RouletteMenu;
 import club.blockbet.plugin.ui.LeaderboardMenu;
@@ -38,6 +39,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
             case "mines" -> gate(p, () -> new MinesMenu(plugin, p).open());
             case "roulette" -> gate(p, () -> new RouletteMenu(plugin, p).open());
             case "jackpot" -> gate(p, () -> new JackpotMenu(plugin, p).open());
+            case "plinko" -> gate(p, () -> new PlinkoMenu(plugin, p).open());
             case "leaderboard" -> {
                 if (args.length > 0) new RanksMenu(plugin, p, args[0], "all").open();
                 else new LeaderboardMenu(plugin, p, "winners", "all", 0).open();

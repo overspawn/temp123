@@ -18,7 +18,7 @@ export const config = {
   maxPayout: num('MAX_PAYOUT', 10_000_000),
 
   // House edge per game. Roulette's edge comes from the single zero (1/37).
-  edge: { coinflip: 0.04, roulette: 1 / 37, crash: 0.04, mines: 0.04, jackpot: 0.04 },
+  edge: { coinflip: 0.04, roulette: 1 / 37, crash: 0.04, mines: 0.04, jackpot: 0.04, plinko: 0.04 },
   houseEdge: 0.04, // kept for older code paths (coinflip)
 
   crash: { growthPerSec: 0.06, maxMultiplier: 1000 },

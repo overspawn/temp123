@@ -22,7 +22,8 @@ import org.bukkit.entity.Player;
  * everyone: a light climbs the glass column as the multiplier grows. Click the launch pad to
  * cash out before it pops. The tower turns red when it does.
  *
- *   z=2: quartz pillars at x=-1 and x=1, glass column at x=0 (y=1..H), lantern cap on top
+ *   z=2: 3-wide glass shaft (x=-1..1, y=1..H) between quartz pillars, lantern cap and gold tip,
+ *        multiplier marks (1.5x .. 10x) beside the shaft; base platform z=1..3
  *   z=0: emerald launch pad at x=0
  */
 public final class CrashTower extends Station {
@@ -30,6 +31,7 @@ public final class CrashTower extends Station {
     private static final double TOP = 10.0;   // multiplier shown at the top of the column
     private static final double[] AUTO = {0, 1.5, 2, 3, 5, 10};
     private final Holo main, pad;
+    private final Holo[] marks = new Holo[5];
     private JsonObject state;
     private long stateAt;
     private long lastSeen = -1;
@@ -39,17 +41,26 @@ public final class CrashTower extends Station {
 
     public CrashTower(BlockBet plugin, String id, Location origin, BlockFace facing) {
         super(plugin, id, "crash", origin, facing);
-        main = new Holo(loc(0, H + 3.4, 2));
+        main = new Holo(loc(0, H + 4.4, 2));
+        for (int i = 0; i < MARKS.length; i++) marks[i] = new Holo(loc(-3.1, height(MARKS[i]) + 0.25, 1.6));
         pad = new Holo(loc(0, 1.55, 0));
     }
 
     @Override protected void layout() {
-        for (int y = 0; y <= H + 1; y++) { set(-1, y, 2, Material.QUARTZ_BLOCK); set(1, y, 2, Material.QUARTZ_BLOCK); }
-        set(0, 0, 2, Material.QUARTZ_BLOCK);
-        for (int y = 1; y <= H; y++) set(0, y, 2, Material.LIGHT_BLUE_STAINED_GLASS);
-        set(0, H + 1, 2, Material.SEA_LANTERN);
+        // base platform, a 3-wide glass shaft between quartz pillars, lantern cap and a gold tip
+        for (int x = -3; x <= 3; x++) for (int z = 1; z <= 3; z++)
+            set(x, 0, z, (Math.abs(x) == 3 && z != 2) ? Material.GOLD_BLOCK : Material.POLISHED_BLACKSTONE_BRICKS);
+        for (int x = -1; x <= 1; x++) set(x, 0, 2, Material.GOLD_BLOCK);
+        for (int y = 1; y <= H + 1; y++) { set(-2, y, 2, Material.QUARTZ_PILLAR); set(2, y, 2, Material.QUARTZ_PILLAR); }
+        for (int x = -1; x <= 1; x++) { for (int y = 1; y <= H; y++) set(x, y, 2, Material.LIGHT_BLUE_STAINED_GLASS); set(x, H + 1, 2, Material.SEA_LANTERN); }
+        set(0, H + 2, 2, Material.GOLD_BLOCK);
+        set(-2, H + 2, 2, Material.SEA_LANTERN); set(2, H + 2, 2, Material.SEA_LANTERN);
         set(0, 0, 0, Material.EMERALD_BLOCK);
     }
+
+    private static final double[] MARKS = {1.5, 2, 3, 5, 10};
+
+    private void row(int y, Material m) { for (int x = -1; x <= 1; x++) paint(x, y, 2, m); }
 
     private JsonObject round() { return state == null || state.get("round").isJsonNull() ? null : state.getAsJsonObject("round"); }
 
@@ -92,7 +103,12 @@ public final class CrashTower extends Station {
         }).open();
     }
 
+    private void drawMarks() {
+        for (int i = 0; i < MARKS.length; i++) marks[i].set(List.of(Theme.GOLD.text(null, Fmt.mult(MARKS[i]) + " ▸").decoration(TextDecoration.BOLD, true)));
+    }
+
     @Override public void tick(long now) {
+        drawMarks();
         JsonObject round = round();
         boolean running = round != null && round.get("status").getAsString().equals("running");
         poll(now, running ? 250 : 500, "/table/state", s -> onState(s, now), "station", id, "game", "crash");
@@ -131,10 +147,11 @@ public final class CrashTower extends Station {
         lastSeen = rid;
         double crash = Double.parseDouble(last.get("result").getAsString());
         // pop
-        for (int y = 1; y <= H; y++) paint(0, y, 2, Material.RED_STAINED_GLASS);
+        for (int y = 1; y <= H; y++) row(y, Material.RED_STAINED_GLASS);
         litHeight = -1;
-        Location top = loc(0, Math.max(2, height(crash)) + 0.5, 2);
-        world.spawnParticle(Particle.EXPLOSION, top, 3, 0.2, 0.2, 0.2, 0);
+        Location top = loc(0, Math.max(2, height(crash)) + 0.5, 1.3);
+        world.spawnParticle(Particle.EXPLOSION, top, 4, 0.6, 0.3, 0.2, 0);
+        world.spawnParticle(Particle.LAVA, top, 12, 0.6, 0.3, 0.2, 0);
         world.playSound(top, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 1f, 1f);
         List<Component> lines = new ArrayList<>(List.of(title("CRASH"), Theme.LOSS.text(null, "POPPED at " + Fmt.mult(crash)).decoration(TextDecoration.BOLD, true)));
         for (JsonElement e : last.getAsJsonArray("bets")) {
@@ -155,7 +172,7 @@ public final class CrashTower extends Station {
         if (h == litHeight) return;
         litHeight = h;
         for (int y = 1; y <= H; y++)
-            paint(0, y, 2, y == h ? Material.SEA_LANTERN : y < h ? Material.YELLOW_STAINED_GLASS : Material.LIGHT_BLUE_STAINED_GLASS);
+            row(y, y == h ? Material.SEA_LANTERN : y < h ? Material.YELLOW_STAINED_GLASS : Material.LIGHT_BLUE_STAINED_GLASS);
     }
 
     private void fly(JsonObject round, long now) {
@@ -165,8 +182,9 @@ public final class CrashTower extends Station {
         int h = Math.max(1, height(m));
         if (h != litHeight) world.playSound(loc(0, h, 2), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.4f, (float) Math.min(2, 0.6 + h * 0.12));
         light(h, true);
-        if (m >= TOP && (now / 300) % 2 == 0) paint(0, H, 2, Material.GLOWSTONE);
-        if (now % 500 < 100) world.spawnParticle(Particle.FIREWORK, loc(0, h + 0.5, 2), 2, 0.15, 0.1, 0.15, 0.01);
+        if (m >= TOP && (now / 300) % 2 == 0) row(H, Material.GLOWSTONE);
+        world.spawnParticle(Particle.FLAME, loc(0, h - 0.1, 1.3), 4, 0.5, 0.05, 0.05, 0.01);
+        if (now % 500 < 100) world.spawnParticle(Particle.FIREWORK, loc(0, h + 0.5, 1.3), 3, 0.5, 0.1, 0.1, 0.02);
         List<Component> lines = new ArrayList<>(List.of(title("CRASH"), Theme.WIN.text(null, Fmt.mult(m)).decoration(TextDecoration.BOLD, true)));
         for (JsonElement e : round.getAsJsonArray("bets")) {
             JsonObject b = e.getAsJsonObject();
@@ -179,5 +197,5 @@ public final class CrashTower extends Station {
         pad.set(List.of(line(Theme.GOLD, "CASH OUT"), line(Theme.MUTED, "click the pad")));
     }
 
-    @Override public void removeHolos() { main.remove(); pad.remove(); }
+    @Override public void removeHolos() { main.remove(); pad.remove(); for (Holo h : marks) h.remove(); }
 }

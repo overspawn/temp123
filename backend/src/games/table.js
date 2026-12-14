@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import { newSeed, hashSeed, roll } from '../fair.js';
+import { newSeed, hashSeed, roll, payoutAt } from '../fair.js';
 import { tx, assertCanPlay, checkWager, recordBet } from '../ledger.js';
 import { colorOf, PAYOUT } from './roulette.js';
 import { crashPoint, multiplierAt, msToReach } from './crash.js';
@@ -110,8 +110,8 @@ export function cashOutTableCrash(db, userId, station, now = Date.now()) {
     if (elapsed >= msToReach(crash)) throw new Error('too late, it popped');
     const m = multiplierAt(elapsed);
     db.prepare('UPDATE table_bets SET cashout = ? WHERE id = ?').run(m, b.id);
-    settleTableBet(db, r, b, b.wager * m, `cashed ${m}x`);
-    return { multiplier: m, payout: Math.min(Math.floor(b.wager * m), config.maxPayout), balance: user(db, userId).balance };
+    settleTableBet(db, r, b, payoutAt(b.wager, m), `cashed ${m}x`);
+    return { multiplier: m, payout: Math.min(payoutAt(b.wager, m), config.maxPayout), balance: user(db, userId).balance };
   });
 }
 
@@ -126,7 +126,7 @@ function advanceTableCrash(db, r, now) {
   for (const b of betsOf(db, r.id)) {
     if (b.status !== 'open' || !b.auto || b.auto > crash || elapsed < msToReach(b.auto)) continue;
     db.prepare('UPDATE table_bets SET cashout = ? WHERE id = ?').run(b.auto, b.id);
-    settleTableBet(db, r, b, b.wager * b.auto, `auto ${b.auto}x`);
+    settleTableBet(db, r, b, payoutAt(b.wager, b.auto), `auto ${b.auto}x`);
   }
   if (elapsed >= msToReach(crash)) {
     for (const b of betsOf(db, r.id)) settleTableBet(db, r, b, 0, `crashed ${crash}x`);

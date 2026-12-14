@@ -19,6 +19,8 @@ commands:
     description: Play roulette
   jackpot:
     description: Join the shared jackpot
+  plinko:
+    description: Play plinko
   leaderboard:
     description: High scores, or a player's ranks
     usage: /leaderboard [player]

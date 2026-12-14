@@ -22,7 +22,7 @@ import org.bukkit.entity.Player;
  * it: ores (richer as you go) or TNT. Click the control block under the board to start or cash out.
  * Leave mid-round and the board frees up; finish your round at any mines board.
  *
- *   z=2: andesite frame x=-3..3, y=0..6; board x=-2..2, y=1..5; control block at (0,0)
+ *   z=2: mineshaft frame (oak posts x=±3, dark oak beam y=6..7); board x=-2..2, y=1..5; control block at (0,0)
  */
 public final class MinesBoard extends Station {
     private static final Material[] ORES = {Material.COAL_ORE, Material.IRON_ORE, Material.GOLD_ORE, Material.REDSTONE_ORE, Material.DIAMOND_ORE, Material.EMERALD_ORE};
@@ -40,15 +40,26 @@ public final class MinesBoard extends Station {
 
     public MinesBoard(BlockBet plugin, String id, Location origin, BlockFace facing) {
         super(plugin, id, "mines", origin, facing);
-        holo = new Holo(loc(0, 7.9, 2));
+        holo = new Holo(loc(0, 8.9, 2));
     }
 
     @Override protected void layout() {
+        // a mineshaft entrance: oak log posts, dark oak beam, cobblestone sill, glowstone lamps,
+        // TNT on one side and an ore pile on the other
         for (int x = -3; x <= 3; x++) for (int y = 0; y <= 6; y++) {
             boolean board = Math.abs(x) <= 2 && y >= 1 && y <= 5;
-            set(x, y, 2, board ? Material.STONE : (x == 0 && y == 0) ? Material.EMERALD_BLOCK : Material.POLISHED_ANDESITE);
+            Material m = board ? Material.STONE
+                    : (x == 0 && y == 0) ? Material.EMERALD_BLOCK
+                    : Math.abs(x) == 3 ? Material.OAK_LOG
+                    : y == 6 ? Material.DARK_OAK_PLANKS : Material.COBBLESTONE;
+            set(x, y, 2, m);
         }
-        set(-3, 7, 2, Material.SEA_LANTERN); set(3, 7, 2, Material.SEA_LANTERN);
+        set(-4, 6, 2, Material.DARK_OAK_PLANKS); set(4, 6, 2, Material.DARK_OAK_PLANKS);
+        set(-4, 5, 2, Material.GLOWSTONE); set(4, 5, 2, Material.GLOWSTONE);
+        for (int x = -3; x <= 3; x++) set(x, 7, 2, Material.DARK_OAK_PLANKS);
+        set(-4, 0, 2, Material.TNT); set(-5, 0, 2, Material.TNT); set(-4, 1, 2, Material.TNT);
+        set(4, 0, 2, Material.DIAMOND_ORE); set(5, 0, 2, Material.GOLD_ORE); set(4, 1, 2, Material.EMERALD_ORE);
+        for (int x = -5; x <= 5; x++) set(x, 0, 3, Material.COBBLESTONE);
     }
 
     private int tileOf(Block b) {

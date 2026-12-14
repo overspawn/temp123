@@ -12,11 +12,11 @@ Enforced in code, not just policy:
 | Piece | Status |
 |---|---|
 | Ledger, provably-fair rolls, HTTP API (`backend/`) | Built, tested |
-| Games: coinflip, crash, mines, roulette, jackpot | Built, tested (backend + bots on 1.8.8 to 26.1) |
+| Games: coinflip, crash, mines, roulette, jackpot, plinko | Built, tested (backend + bots on 1.8.8 to 26.1) |
 | ETH deposit watcher, HD addresses, minimum deposit, sweep CLI | Built, tested |
 | Leaderboards, ranks, VIP tiers, daily reward, rakeback, settings/privacy | Built, tested |
 | Minecraft plugin (Paper 26.4 + Via, 1.8.9+) | Built, tested |
-| Physical stations for all five games (`/bbstation`) | Built, tested (bots on 1.8.8, 1.20.4, 26.1) |
+| Physical stations for all six games (`/bbstation`) | Built, tested (bots on 1.8.8, 1.20.4, 26.1) |
 | Live admin-dealt blackjack event | Later |
 | Website at blockbet.club | Later |
 
@@ -31,6 +31,10 @@ is removed or the server restarts.
   and an untaken challenge is refunded after `TABLE_COINFLIP_EXPIRE_SEC` seconds (default 300).
 - **Mines** reuses the normal mines round, marked physical; one player per board.
 - **Jackpot** pedestals each have their own pot (`jackpot_rounds.station`).
+- **Plinko** is a one-shot bet (menu or board): 8 bounces, each `roll(seed, client, nonce, i+1) >= 0.5` = right; bin = number
+  of rights. Multiplier tables per risk are fitted to just under 96% RTP (`games/plinko.js`, checked in `plinko.test.js`).
+- **Payout rounding:** every multiplier payout goes through `payoutAt(wager, m)` (exact integer math), so 100 at 0.29x pays 29,
+  not the 28 that floating point would give.
 - **One game at a time per player** is enforced by the backend, not the plugin: a menu game is refused while the
   player has an open table bet or physical mines round, and the other way round.
 
