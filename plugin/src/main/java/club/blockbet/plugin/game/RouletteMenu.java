@@ -45,7 +45,7 @@ public final class RouletteMenu extends Menu {
 
     public RouletteMenu(BlockBet plugin, Player p) {
         super(p, 6, Theme.ACCENT.text(p, "Roulette").decoration(TextDecoration.BOLD, true)
-                .append(Theme.MUTED.text(p, "  ·  redstone, coal or emerald").decoration(TextDecoration.BOLD, false)));
+                .append(Theme.MUTED.text(p, "  ·  pick a block").decoration(TextDecoration.BOLD, false)));
         this.plugin = plugin;
         this.wager = new WagerControl(plugin, p, new int[]{37, 38, 39, 40, 41, 42, 43});
         inv.setItem(BACK, Items.of(Material.ARROW, Theme.TEXT.text(p, "Back"), List.of()));

@@ -44,7 +44,7 @@ public final class LeaderboardMenu extends Menu {
 
     public LeaderboardMenu(BlockBet plugin, Player p, String board, String period, int page) {
         super(p, 6, Theme.ACCENT.text(p, "High Scores").decoration(TextDecoration.BOLD, true)
-                .append(Theme.MUTED.text(p, "  ·  " + BOARD_LABELS[idx(BOARDS, board)]).decoration(TextDecoration.BOLD, false)));
+                .append(Theme.MUTED.text(p, " · " + BOARD_LABELS[idx(BOARDS, board)]).decoration(TextDecoration.BOLD, false)));
         this.plugin = plugin;
         this.board = board;
         this.period = period;
