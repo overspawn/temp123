@@ -1,0 +1,24 @@
+name: BlockBet
+version: ${project.version}
+main: club.blockbet.plugin.BlockBet
+api-version: '26.4'
+description: BlockBet casino (buy-only coins, provably fair games)
+softdepend: [ViaVersion, ViaBackwards, ViaRewind]
+commands:
+  casino:
+    description: Open the casino
+    aliases: [games]
+  coinflip:
+    description: Play coinflip
+    aliases: [cf]
+  deposit:
+    description: Get your personal ETH deposit address
+  balance:
+    description: Show your coin balance
+    aliases: [bal, coins]
+  fair:
+    description: Show provably-fair seeds
+  terms:
+    description: View and accept the 18+ terms
+  selfexclude:
+    description: Permanently lock your casino account

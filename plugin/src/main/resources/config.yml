@@ -1,0 +1,22 @@
+# Where the BlockBet backend runs, and the same PLUGIN_KEY as in the backend's .env file.
+api-url: http://localhost:3000
+plugin-key: change-me
+
+# Chat announcement when someone's net profit on a single bet is at least this many coins.
+big-win-profit: 100000
+
+coinflip:
+  default-wager: 100
+  # Must match the backend's limits and house edge (backend/src/config.js).
+  min-wager: 10
+  max-wager: 100000
+  house-edge: 0.04
+
+# Shown in the 18+ popup. Changing the wording here does not force re-acceptance;
+# bump TERMS_VERSION in the backend for that.
+terms:
+  - "BlockBet is for players aged 18 and over."
+  - "Coins are bought with ETH and are for entertainment only."
+  - "Coins have no cash value and can never be withdrawn, sold, traded, transferred or refunded."
+  - "Every result is provably fair. Use /fair to verify."
+  - "Play responsibly. You can permanently lock your account at any time with /selfexclude."

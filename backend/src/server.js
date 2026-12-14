@@ -9,7 +9,7 @@ import { coinflip } from './games/coinflip.js';
 
 // The complete public API. There is deliberately no withdraw, transfer, gift or
 // sell route. test/no-withdrawal.test.js fails if one is ever added.
-export const ROUTES = ['GET /balance', 'POST /attest', 'GET /deposit', 'POST /lock', 'POST /bet/coinflip', 'GET /fair'];
+export const ROUTES = ['GET /me', 'GET /balance', 'POST /attest', 'GET /deposit', 'POST /lock', 'POST /bet/coinflip', 'GET /fair'];
 
 export function createApp(db) {
   return createServer(async (req, res) => {
@@ -25,6 +25,13 @@ export function createApp(db) {
       const user = getOrCreateUser(db, uuid);
       const route = `${req.method} ${url.pathname}`;
 
+      if (route === 'GET /me')
+        return send(200, {
+          balance: user.balance,
+          termsVersion: config.termsVersion,
+          attested: !!user.age_verified && user.terms_version === config.termsVersion,
+          locked: !!user.locked_at,
+        });
       if (route === 'GET /balance') return send(200, { balance: user.balance });
       if (route === 'GET /fair')
         return send(200, { serverSeedHash: hashSeed(user.server_seed), clientSeed: user.client_seed, nonce: user.nonce });

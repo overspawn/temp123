@@ -26,3 +26,18 @@ test('server source has no withdraw/transfer handlers', () => {
   // every handled route must be declared in ROUTES, so the check above covers them all
   for (const r of handled) assert.ok(ROUTES.includes(r), `${r} missing from ROUTES`);
 });
+
+test('GET /me reports attestation, lock and balance', async () => {
+  const { createApp } = await import('../src/server.js');
+  const { config } = await import('../src/config.js');
+  const srv = createApp(openDb()).listen(0);
+  const port = srv.address().port;
+  const h = { 'x-plugin-key': config.pluginKey, 'content-type': 'application/json' };
+  const me = async () => (await fetch(`http://127.0.0.1:${port}/me?uuid=p1`, { headers: h })).json();
+  assert.deepEqual(await me(), { balance: 0, termsVersion: config.termsVersion, attested: false, locked: false });
+  await fetch(`http://127.0.0.1:${port}/attest?uuid=p1`, { method: 'POST', headers: h, body: JSON.stringify({ confirm18: true, termsVersion: config.termsVersion }) });
+  assert.equal((await me()).attested, true);
+  await fetch(`http://127.0.0.1:${port}/lock?uuid=p1`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'under18' }) });
+  assert.equal((await me()).locked, true);
+  srv.close();
+});
