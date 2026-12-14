@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../src/db.js';
-import { getOrCreateUser, creditDeposit, placeBet } from '../src/ledger.js';
+import { getOrCreateUser, creditDeposit, placeBet, attest } from '../src/ledger.js';
 import { coinflip } from '../src/games/coinflip.js';
 import { hashSeed, roll } from '../src/fair.js';
+import { config } from '../src/config.js';
 
 const ONE_ETH = 10n ** 18n;
 
@@ -19,15 +20,26 @@ test('bets require age verification and sufficient balance', () => {
   const db = openDb();
   const u = getOrCreateUser(db, 'uuid-2');
   creditDeposit(db, u.id, '0x1', ONE_ETH / 100n);
-  assert.throws(() => placeBet(db, u.id, 'coinflip', 100, coinflip('heads', 100), hashSeed), /age/);
-  db.prepare('UPDATE users SET age_verified=1 WHERE id=?').run(u.id);
+  assert.throws(() => placeBet(db, u.id, 'coinflip', 100, coinflip('heads', 100), hashSeed), /18\+/);
+  attest(db, u.id, config.termsVersion);
   assert.throws(() => placeBet(db, u.id, 'coinflip', 100_000, coinflip('heads', 100_000), hashSeed), /insufficient/);
+});
+
+test('attestation is logged and old terms versions are rejected', () => {
+  const db = openDb();
+  const u = getOrCreateUser(db, 'uuid-5');
+  assert.throws(() => attest(db, u.id, 'old-version'), /outdated/);
+  attest(db, u.id, config.termsVersion);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM attestations WHERE user_id=?').get(u.id).c, 1);
+  db.prepare("UPDATE users SET terms_version='stale' WHERE id=?").run(u.id);
+  creditDeposit(db, u.id, '0x9', ONE_ETH / 100n);
+  assert.throws(() => placeBet(db, u.id, 'coinflip', 100, coinflip('heads', 100), hashSeed), /18\+/);
 });
 
 test('balance equals the sum of the ledger and results are verifiable', () => {
   const db = openDb();
   const u = getOrCreateUser(db, 'uuid-3');
-  db.prepare('UPDATE users SET age_verified=1 WHERE id=?').run(u.id);
+  attest(db, u.id, config.termsVersion);
   creditDeposit(db, u.id, '0x2', ONE_ETH / 10n); // 100k coins
   for (let i = 0; i < 50; i++) placeBet(db, u.id, 'coinflip', 100, coinflip('heads', 100), hashSeed);
   const bal = db.prepare('SELECT balance FROM users WHERE id=?').get(u.id).balance;
@@ -43,7 +55,8 @@ test('balance equals the sum of the ledger and results are verifiable', () => {
 test('house edge is roughly 4% over many flips', () => {
   const db = openDb();
   const u = getOrCreateUser(db, 'uuid-4');
-  db.prepare('UPDATE users SET age_verified=1, balance=100000000 WHERE id=?').run(u.id);
+  attest(db, u.id, config.termsVersion);
+  db.prepare('UPDATE users SET balance=100000000 WHERE id=?').run(u.id);
   let wagered = 0, paid = 0;
   for (let i = 0; i < 5000; i++) {
     const r = placeBet(db, u.id, 'coinflip', 1000, coinflip('heads', 1000), hashSeed);

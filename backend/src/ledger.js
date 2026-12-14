@@ -15,6 +15,17 @@ export function getOrCreateUser(db, mcUuid) {
   return db.prepare('SELECT * FROM users WHERE mc_uuid = ?').get(mcUuid);
 }
 
+// Self-attestation: the player confirms in the in-game popup that they are 18+ and
+// accept the terms. We store the version and time. No ID check is performed.
+export function attest(db, userId, termsVersion) {
+  if (termsVersion !== config.termsVersion) throw new Error('outdated terms version');
+  tx(db, () => {
+    db.prepare("UPDATE users SET age_verified = 1, attested_at = datetime('now'), terms_version = ? WHERE id = ?")
+      .run(termsVersion, userId);
+    db.prepare('INSERT INTO attestations (user_id, terms_version) VALUES (?, ?)').run(userId, termsVersion);
+  });
+}
+
 export const weiToCoins = (wei) =>
   Number((BigInt(wei) * BigInt(config.coinsPerEth)) / 10n ** 18n);
 
@@ -40,7 +51,8 @@ export function placeBet(db, userId, game, wager, play, hashSeed) {
     throw new Error(`wager must be an integer between ${config.minBet} and ${config.maxBet}`);
   return tx(db, () => {
     const u = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
-    if (!u.age_verified) throw new Error('age verification required');
+    if (!u.age_verified || u.terms_version !== config.termsVersion)
+      throw new Error('you must confirm you are 18+ and accept the current terms');
     if (u.balance < wager) throw new Error('insufficient balance');
     const { payout, result } = play(u);
     db.prepare('UPDATE users SET balance = balance - ? + ?, nonce = nonce + 1 WHERE id = ?')

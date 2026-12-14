@@ -26,7 +26,7 @@ Enforced in code, not just policy:
 
 ## Before launch (not optional)
 - **Terms of service** stating coins have no cash value, are non-transferable and non-refundable, and are for entertainment only.
-- **18+ gate.** `age_verified` currently defaults to 0 and must be set by a real check. Decide on the method (a KYC provider is the strongest).
+- **18+ gate (self-attestation, no KYC).** The in-game popup calls `POST /attest` with `confirm18: true` and the current `termsVersion`. The server stores the time and version, logs it in `attestations`, and refuses bets until the user has accepted the current terms. Bumping `TERMS_VERSION` forces everyone to re-accept. Note this is a checkbox, not verification: it documents that players agreed but does not stop a minor from clicking it. Consider cheap add-ons: block accounts that report being under 18, and limit deposits for new accounts.
 - **Geoblocking** for restricted regions. Social-casino-style products have been sued in several US states (e.g. Washington).
 - **Short consult with a gambling attorney** on the no-cash-out model in your target countries.
 - **Mojang rules.** Re-read the current EULA and commercial usage guidelines for paid randomized mechanics. If they conflict, consider running the games on the website and keeping Minecraft as a lobby, or dropping the Minecraft branding.

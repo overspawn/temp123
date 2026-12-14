@@ -1,13 +1,13 @@
 import { createServer } from 'node:http';
 import { config } from './config.js';
 import { openDb } from './db.js';
-import { getOrCreateUser, placeBet } from './ledger.js';
+import { getOrCreateUser, placeBet, attest } from './ledger.js';
 import { hashSeed } from './fair.js';
 import { coinflip } from './games/coinflip.js';
 
 // The complete public API. There is deliberately no withdraw, transfer, gift or
 // sell route. test/no-withdrawal.test.js fails if one is ever added.
-export const ROUTES = ['GET /balance', 'POST /bet/coinflip', 'GET /fair'];
+export const ROUTES = ['GET /balance', 'POST /attest', 'POST /bet/coinflip', 'GET /fair'];
 
 export function createApp(db) {
   return createServer(async (req, res) => {
@@ -26,6 +26,13 @@ export function createApp(db) {
       if (route === 'GET /balance') return send(200, { balance: user.balance });
       if (route === 'GET /fair')
         return send(200, { serverSeedHash: hashSeed(user.server_seed), clientSeed: user.client_seed, nonce: user.nonce });
+      if (route === 'POST /attest') {
+        let raw = ''; for await (const c of req) raw += c;
+        const { confirm18, termsVersion } = JSON.parse(raw || '{}');
+        if (confirm18 !== true) return send(400, { error: 'must confirm you are 18 or older' });
+        attest(db, user.id, termsVersion);
+        return send(200, { ok: true, termsVersion });
+      }
       if (route === 'POST /bet/coinflip') {
         let raw = ''; for await (const c of req) raw += c;
         const { side, wager } = JSON.parse(raw || '{}');

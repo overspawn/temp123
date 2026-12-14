@@ -11,6 +11,8 @@ export function openDb(path = ':memory:') {
       mc_uuid TEXT NOT NULL UNIQUE,
       balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
       age_verified INTEGER NOT NULL DEFAULT 0,
+      attested_at TEXT,
+      terms_version TEXT,
       deposit_address TEXT UNIQUE,
       server_seed TEXT NOT NULL,
       client_seed TEXT NOT NULL,
@@ -34,6 +36,14 @@ export function openDb(path = ':memory:') {
       user_id INTEGER NOT NULL REFERENCES users(id),
       wei TEXT NOT NULL,
       coins INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Audit trail of every 18+/terms acceptance (self-attestation, no KYC).
+    CREATE TABLE IF NOT EXISTS attestations (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      terms_version TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
