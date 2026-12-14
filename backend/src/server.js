@@ -6,6 +6,7 @@ import { getOrCreateUser, placeBet, attest, lockAccount, getDepositAddress } fro
 import { hashSeed } from './fair.js';
 import { startWatcher, makeRpc } from './watcher.js';
 import { coinflip } from './games/coinflip.js';
+import { startBackups } from './backup.js';
 
 // The complete public API. There is deliberately no withdraw, transfer, gift or
 // sell route. test/no-withdrawal.test.js fails if one is ever added.
@@ -74,5 +75,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const db = openDb(config.dbPath);
   if (config.rpcUrl) startWatcher(db, makeRpc(config.rpcUrl));
   else console.warn('RPC_URL not set: deposit watcher disabled');
+  if (config.backup.passphrase) startBackups(db, config.backup);
+  else console.warn('BACKUP_PASSPHRASE not set: backups disabled (set it before taking real deposits)');
   createApp(db).listen(config.port, () => console.log(`BlockBet API on :${config.port}`));
 }

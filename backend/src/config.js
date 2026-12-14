@@ -21,4 +21,16 @@ export const config = {
   lookbackBlocks: Number(process.env.LOOKBACK_BLOCKS ?? 50_000),
   watcherStartBlock: process.env.WATCHER_START_BLOCK ? Number(process.env.WATCHER_START_BLOCK) : null,
   confirmations: Number(process.env.CONFIRMATIONS ?? 12),
+  // Backups: encrypted snapshots, enabled when BACKUP_PASSPHRASE is set. See docs/BACKUPS.md.
+  backup: {
+    passphrase: process.env.BACKUP_PASSPHRASE ?? '',
+    outDir: process.env.BACKUP_DIR ?? 'backups',
+    everyMin: Number(process.env.BACKUP_INTERVAL_MIN ?? 60),
+    keep: Number(process.env.BACKUP_KEEP ?? 48),
+    // Shell command that copies "$BACKUP_FILE" off this machine, e.g. rclone copy "$BACKUP_FILE" b2:blockbet
+    uploadCmd: process.env.BACKUP_UPLOAD_CMD ?? '',
+    // Comma-separated extra folders to include, e.g. the Minecraft server folder.
+    extraPaths: (process.env.BACKUP_EXTRA_PATHS ?? '').split(',').map((x) => x.trim()).filter(Boolean),
+    envPath: process.env.ENV_PATH ?? '.env',
+  },
 };
