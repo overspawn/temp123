@@ -2,67 +2,93 @@ import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { config } from './config.js';
 import { openDb } from './db.js';
-import { getOrCreateUser, placeBet, attest, lockAccount, getDepositAddress } from './ledger.js';
+import * as L from './ledger.js';
 import { hashSeed } from './fair.js';
 import { startWatcher, makeRpc } from './watcher.js';
 import { coinflip } from './games/coinflip.js';
+import { roulette } from './games/roulette.js';
+import { startCrash, crashStatus, cashOutCrash, sweepCrash } from './games/crash.js';
+import { startMines, revealMine, cashOutMines, openMines } from './games/mines.js';
+import { joinJackpot, settleJackpot, jackpotView } from './games/jackpot.js';
+import { leaderboard, ranks } from './leaderboard.js';
+import { adminUser, adminStats, adminLocked, findUser } from './admin.js';
+import { startBackups } from './backup.js';
 
-// The complete public API. There is deliberately no withdraw, transfer, gift or
-// sell route. test/no-withdrawal.test.js fails if one is ever added.
-export const ROUTES = ['GET /me', 'GET /balance', 'POST /attest', 'GET /deposit', 'POST /lock', 'POST /bet/coinflip', 'GET /fair'];
+// Every route the API has. There is deliberately no withdraw, transfer, gift, sell or
+// "set balance" route, and every /admin route is read-only (GET).
+// test/no-withdrawal.test.js enforces both.
+const fresh = (db, u) => db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
+
+export const HANDLERS = {
+  'GET /me': (db, u) => {
+    const s = L.stats(db, u.id), t = L.tierFor(s.wagered);
+    const minCoins = L.weiToCoins(config.minDepositWei);
+    return {
+      balance: u.balance, termsVersion: config.termsVersion,
+      attested: !!u.age_verified && u.terms_version === config.termsVersion, locked: !!u.locked_at,
+      ...s, tier: t.name, tierIndex: t.index, nextTier: t.next, rakebackRate: t.rakeback,
+      rakeback: Math.floor(u.rakeback_milli / 1000), dailyAmount: t.daily,
+      dailyEligible: s.deposited >= minCoins,
+      dailyReadyInMs: u.daily_claimed_ms ? Math.max(0, config.dailyCooldownMs - (Date.now() - u.daily_claimed_ms)) : 0,
+      settings: { showStat: u.show_stat, privateWallet: !!u.private_wallet, privateWagered: !!u.private_wagered, privateProfit: !!u.private_profit },
+    };
+  },
+  'GET /balance': (db, u) => ({ balance: u.balance }),
+  'GET /fair': (db, u) => ({ serverSeedHash: hashSeed(u.server_seed), clientSeed: u.client_seed, nonce: u.nonce }),
+  'POST /fair/rotate': (db, u, b) => L.rotateSeed(db, u.id, b.clientSeed),
+  'POST /attest': (db, u, b) => {
+    if (b.confirm18 !== true) throw new Error('must confirm you are 18 or older');
+    L.attest(db, u.id, b.termsVersion);
+    return { ok: true, termsVersion: b.termsVersion };
+  },
+  'POST /lock': (db, u, b) => { L.lockAccount(db, u.id, b.reason); return { ok: true, locked: true }; },
+  'GET /deposit': (db, u) => ({
+    address: L.getDepositAddress(db, u), network: 'Ethereum mainnet', coinsPerEth: config.coinsPerEth,
+    minDepositWei: String(config.minDepositWei), confirmations: config.confirmations,
+    note: 'Send ETH on Ethereum mainnet only (exchanges like Coinbase are fine). Coins are non-refundable and cannot be withdrawn.',
+  }),
+  'POST /settings': (db, u, b) => L.updateSettings(db, u.id, b),
+  'POST /daily/claim': (db, u) => L.claimDaily(db, u.id),
+  'POST /rakeback/claim': (db, u) => L.claimRakeback(db, u.id),
+
+  'POST /bet/coinflip': (db, u, b) => L.placeBet(db, u.id, 'coinflip', b.wager, coinflip(b.side, b.wager)),
+  'POST /bet/roulette': (db, u, b) => L.placeBet(db, u.id, 'roulette', b.wager, roulette(b.color, b.wager)),
+  'POST /bet/crash/start': (db, u, b) => startCrash(db, u.id, b.wager, b.autoCashout ?? null),
+  'GET /bet/crash/status': (db, u, b, q) => crashStatus(db, Number(q.get('roundId')), u.id),
+  'POST /bet/crash/cashout': (db, u, b) => cashOutCrash(db, b.roundId, u.id),
+  'POST /bet/mines/start': (db, u, b) => startMines(db, u.id, b.wager, b.mines),
+  'POST /bet/mines/reveal': (db, u, b) => revealMine(db, b.roundId, u.id, b.tile),
+  'POST /bet/mines/cashout': (db, u, b) => cashOutMines(db, b.roundId, u.id),
+  'GET /bet/mines/open': (db, u) => ({ round: openMines(db, u.id) }),
+  'GET /jackpot': (db) => { settleJackpot(db); return jackpotView(db); },
+  'POST /jackpot/join': (db, u, b) => joinJackpot(db, u.id, b.wager),
+
+  'GET /leaderboard': (db, u, b, q) => leaderboard(db, q.get('board') ?? 'winners', q.get('period') ?? 'all', Number(q.get('page') ?? 0), u.id),
+  'GET /ranks': (db, u, b, q) => {
+    const target = q.get('target') ? findUser(db, q.get('target')) : u;
+    return { name: target.name, ranks: ranks(db, target.id, q.get('period') ?? 'all', u.id) };
+  },
+
+  'GET /admin/user': (db, u, b, q) => adminUser(db, q.get('target') ?? ''),
+  'GET /admin/stats': (db) => adminStats(db),
+  'GET /admin/locked': (db) => ({ locked: adminLocked(db) }),
+};
+export const ROUTES = Object.keys(HANDLERS);
 
 export function createApp(db) {
   return createServer(async (req, res) => {
-    const send = (code, body) => {
-      res.writeHead(code, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(body));
-    };
+    const send = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     try {
       if (req.headers['x-plugin-key'] !== config.pluginKey) return send(401, { error: 'unauthorized' });
       const url = new URL(req.url, 'http://x');
+      const handler = HANDLERS[`${req.method} ${url.pathname}`];
+      if (!handler) return send(404, { error: 'not found' });
       const uuid = url.searchParams.get('uuid');
       if (!uuid) return send(400, { error: 'uuid required' });
-      const user = getOrCreateUser(db, uuid);
-      const route = `${req.method} ${url.pathname}`;
-
-      if (route === 'GET /me')
-        return send(200, {
-          balance: user.balance,
-          termsVersion: config.termsVersion,
-          attested: !!user.age_verified && user.terms_version === config.termsVersion,
-          locked: !!user.locked_at,
-        });
-      if (route === 'GET /balance') return send(200, { balance: user.balance });
-      if (route === 'GET /fair')
-        return send(200, { serverSeedHash: hashSeed(user.server_seed), clientSeed: user.client_seed, nonce: user.nonce });
-      if (route === 'POST /attest') {
-        let raw = ''; for await (const c of req) raw += c;
-        const { confirm18, termsVersion } = JSON.parse(raw || '{}');
-        if (confirm18 !== true) return send(400, { error: 'must confirm you are 18 or older' });
-        attest(db, user.id, termsVersion);
-        return send(200, { ok: true, termsVersion });
-      }
-      if (route === 'GET /deposit')
-        return send(200, {
-          address: getDepositAddress(db, user),
-          network: 'Ethereum mainnet',
-          coinsPerEth: config.coinsPerEth,
-          minDepositWei: String(config.minDepositWei),
-          confirmations: config.confirmations,
-          note: 'Send ETH on Ethereum mainnet only (exchanges like Coinbase are fine). Coins are non-refundable and cannot be withdrawn.',
-        });
-      if (route === 'POST /lock') {
-        let raw = ''; for await (const c of req) raw += c;
-        const { reason } = JSON.parse(raw || '{}');
-        lockAccount(db, user.id, reason);
-        return send(200, { ok: true, locked: true });
-      }
-      if (route === 'POST /bet/coinflip') {
-        let raw = ''; for await (const c of req) raw += c;
-        const { side, wager } = JSON.parse(raw || '{}');
-        return send(200, placeBet(db, user.id, 'coinflip', wager, coinflip(side, wager), hashSeed));
-      }
-      return send(404, { error: 'not found' });
+      let body = {};
+      if (req.method === 'POST') { let raw = ''; for await (const c of req) raw += c; body = JSON.parse(raw || '{}'); }
+      const user = L.getOrCreateUser(db, uuid, url.searchParams.get('name'));
+      return send(200, handler(db, fresh(db, user), body, url.searchParams));
     } catch (e) {
       return send(400, { error: e.message });
     }
@@ -74,5 +100,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const db = openDb(config.dbPath);
   if (config.rpcUrl) startWatcher(db, makeRpc(config.rpcUrl));
   else console.warn('RPC_URL not set: deposit watcher disabled');
-  createApp(db).listen(config.port, () => console.log(`BlockBet API on :${config.port}`));
+  if (config.pluginKey === 'dev-only-change-me') console.warn('PLUGIN_KEY is not set: using an insecure default');
+  setInterval(() => { try { settleJackpot(db); sweepCrash(db); } catch (e) { console.error('games:', e.message); } }, 1000);
+  startBackups(db);
+  createApp(db).listen(config.port, config.host, () => console.log(`BlockBet API on ${config.host}:${config.port}`));
 }

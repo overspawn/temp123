@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { creditDeposit } from './ledger.js';
+import { creditDeposit, recordSmallDeposit } from './ledger.js';
 
 // Minimal JSON-RPC client. Swap `rpc` in tests.
 export function makeRpc(url) {
@@ -55,10 +55,13 @@ export async function scan(db, rpc) {
     for (const t of await transfersTo(rpc, u.deposit_address, from, safe)) {
       if (t.asset && t.asset !== 'ETH') continue;
       const wei = BigInt(t.rawContract?.value ?? '0x0');
-      if (wei < config.minDepositWei) continue;
+      if (wei < config.dustWei) continue;
       if (!receipts.has(t.hash)) receipts.set(t.hash, await rpc('eth_getTransactionReceipt', [t.hash]));
       if (receipts.get(t.hash)?.status !== '0x1') continue;
-      if (creditDeposit(db, u.id, t.uniqueId ?? `${t.hash}:${t.category}`, wei, t.hash)) credited++;
+      const key = t.uniqueId ?? `${t.hash}:${t.category}`;
+      // Below the minimum: held until the player's small transfers add up to it.
+      if (wei < config.minDepositWei) { if (recordSmallDeposit(db, u.id, key, wei)) credited++; continue; }
+      if (creditDeposit(db, u.id, key, wei, t.hash)) credited++;
     }
     db.prepare('UPDATE users SET deposit_cursor = ?, last_balance = ? WHERE id = ?').run(safe, balance, u.id);
   }

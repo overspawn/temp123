@@ -1,35 +1,45 @@
 import { config } from './config.js';
-import { newSeed } from './fair.js';
+import { newSeed, hashSeed } from './fair.js';
 import { deriveAddress } from './hd.js';
 
-const tx = (db, fn) => {
+// Run fn atomically. Nested calls join the outer transaction.
+let depth = 0;
+export const tx = (db, fn) => {
+  if (depth > 0) return fn();
   db.exec('BEGIN IMMEDIATE');
-  try { const r = fn(); db.exec('COMMIT'); return r; }
-  catch (e) { db.exec('ROLLBACK'); throw e; }
+  depth++;
+  try { const r = fn(); depth--; db.exec('COMMIT'); return r; }
+  catch (e) { depth--; db.exec('ROLLBACK'); throw e; }
 };
 
-export function getOrCreateUser(db, mcUuid) {
-  const found = db.prepare('SELECT * FROM users WHERE mc_uuid = ?').get(mcUuid);
-  if (found) return found;
-  db.prepare('INSERT INTO users (mc_uuid, server_seed, client_seed) VALUES (?,?,?)')
-    .run(mcUuid, newSeed(), newSeed().slice(0, 16));
-  return db.prepare('SELECT * FROM users WHERE mc_uuid = ?').get(mcUuid);
+const userById = (db, id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+
+export function getOrCreateUser(db, mcUuid, name = null) {
+  let u = db.prepare('SELECT * FROM users WHERE mc_uuid = ?').get(mcUuid);
+  if (!u) {
+    db.prepare('INSERT INTO users (mc_uuid, server_seed, client_seed, name) VALUES (?,?,?,?)')
+      .run(mcUuid, newSeed(), newSeed().slice(0, 16), name);
+    u = db.prepare('SELECT * FROM users WHERE mc_uuid = ?').get(mcUuid);
+  } else if (name && u.name !== name) {
+    db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, u.id);
+    u.name = name;
+  }
+  return u;
 }
 
-// Self-attestation: the player confirms in the in-game popup that they are 18+ and
-// accept the terms. We store the version and time. No ID check is performed.
-// Permanent self-exclusion / "I'm under 18" report. Irreversible by design: the
-// account can never bet, deposit or re-attest, and any remaining coins are forfeited
-// (they stay frozen on the row; they were never redeemable anyway).
+// ---------- terms, lock ----------
+
+// Permanent self-exclusion / "I'm under 18" report. Irreversible: the account can never
+// bet, deposit or re-attest, and remaining coins are forfeited.
 export function lockAccount(db, userId, reason) {
   if (!['under18', 'self_exclude'].includes(reason)) throw new Error('invalid reason');
   db.prepare("UPDATE users SET locked_at = COALESCE(locked_at, datetime('now')), lock_reason = COALESCE(lock_reason, ?) WHERE id = ?")
     .run(reason, userId);
 }
 
+// Self-attestation from the in-game popup. No ID check is performed.
 export function attest(db, userId, termsVersion) {
-  if (db.prepare('SELECT locked_at FROM users WHERE id = ?').get(userId).locked_at)
-    throw new Error('account is permanently locked');
+  if (userById(db, userId).locked_at) throw new Error('account is permanently locked');
   if (termsVersion !== config.termsVersion) throw new Error('outdated terms version');
   tx(db, () => {
     db.prepare("UPDATE users SET age_verified = 1, attested_at = datetime('now'), terms_version = ? WHERE id = ?")
@@ -38,67 +48,217 @@ export function attest(db, userId, termsVersion) {
   });
 }
 
-// Assign (once) and return the user's personal deposit address. Index = user id.
-export function getDepositAddress(db, user) {
-  if (user.locked_at) throw new Error('account is permanently locked');
-  if (!user.age_verified || user.terms_version !== config.termsVersion)
+export function assertCanPlay(u) {
+  if (u.locked_at) throw new Error('account is permanently locked');
+  if (!u.age_verified || u.terms_version !== config.termsVersion)
     throw new Error('you must confirm you are 18+ and accept the current terms');
+}
+
+// ---------- deposits ----------
+
+export function getDepositAddress(db, user) {
+  assertCanPlay(user);
   if (user.deposit_address) return user.deposit_address;
   const addr = deriveAddress(config.depositXpub, user.id);
   db.prepare('UPDATE users SET deposit_address = ? WHERE id = ?').run(addr, user.id);
   return addr;
 }
 
-export const weiToCoins = (wei) =>
-  Number((BigInt(wei) * BigInt(config.coinsPerEth)) / 10n ** 18n);
+export const weiToCoins = (wei) => Number((BigInt(wei) * BigInt(config.coinsPerEth)) / 10n ** 18n);
 
 // Credit a confirmed on-chain deposit exactly once. Returns coins credited, or 0 if seen.
-// key: a unique id per transfer (one transaction can contain several internal transfers).
-// legacyHash: the plain tx hash, so deposits recorded by older versions are not re-credited.
+// key: unique id per transfer. legacyHash: plain tx hash recorded by older versions.
 export function creditDeposit(db, userId, key, wei, legacyHash = null) {
-  const txHash = key;
   return tx(db, () => {
-    if (db.prepare('SELECT 1 FROM deposits WHERE tx_hash = ?').get(txHash)) return 0;
+    if (db.prepare('SELECT 1 FROM deposits WHERE tx_hash = ?').get(key)) return 0;
     if (legacyHash && legacyHash !== key && db.prepare('SELECT 1 FROM deposits WHERE tx_hash = ?').get(legacyHash)) return 0;
-    // Deposits to a locked account are recorded (so they are visible for review and not
-    // reprocessed) but credit nothing.
-    if (db.prepare('SELECT locked_at FROM users WHERE id = ?').get(userId).locked_at) {
-      db.prepare('INSERT INTO deposits (tx_hash,user_id,wei,coins) VALUES (?,?,?,0)').run(txHash, userId, String(wei));
+    // Deposits to a locked account are recorded for review but credit nothing.
+    if (userById(db, userId).locked_at) {
+      db.prepare('INSERT INTO deposits (tx_hash,user_id,wei,coins) VALUES (?,?,?,0)').run(key, userId, String(wei));
       return 0;
     }
     const coins = weiToCoins(wei);
     if (coins <= 0) return 0;
-    db.prepare('INSERT INTO deposits (tx_hash,user_id,wei,coins) VALUES (?,?,?,?)')
-      .run(txHash, userId, String(wei), coins);
+    db.prepare('INSERT INTO deposits (tx_hash,user_id,wei,coins) VALUES (?,?,?,?)').run(key, userId, String(wei), coins);
     db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(coins, userId);
-    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'deposit', ?, ?)")
-      .run(userId, coins, txHash);
+    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'deposit', ?, ?)").run(userId, coins, key);
     return coins;
   });
 }
 
-// Debit the wager, run the game, credit any payout, record everything atomically.
-// play(user) -> { payout, result }
-export function placeBet(db, userId, game, wager, play, hashSeed) {
-  if (!Number.isInteger(wager) || wager < config.minBet || wager > config.maxBet)
-    throw new Error(`wager must be an integer between ${config.minBet} and ${config.maxBet}`);
+// A transfer below the minimum: remember it, and credit all of them together once their
+// total reaches the minimum. Returns coins credited now (0 if still below).
+export function recordSmallDeposit(db, userId, key, wei) {
   return tx(db, () => {
-    const u = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
-    if (u.locked_at) throw new Error('account is permanently locked');
-    if (!u.age_verified || u.terms_version !== config.termsVersion)
-      throw new Error('you must confirm you are 18+ and accept the current terms');
+    if (db.prepare('SELECT 1 FROM deposits WHERE tx_hash = ?').get(key)) return 0;
+    db.prepare('INSERT OR IGNORE INTO small_deposits (key,user_id,wei) VALUES (?,?,?)').run(key, userId, String(wei));
+    const pending = db.prepare('SELECT key, wei FROM small_deposits WHERE user_id = ? AND batch IS NULL ORDER BY key').all(userId);
+    const total = pending.reduce((a, p) => a + BigInt(p.wei), 0n);
+    if (total < config.minDepositWei) return 0;
+    const batch = 'batch:' + pending.map((p) => p.key).join(',');
+    const coins = creditDeposit(db, userId, batch, total);
+    db.prepare(`UPDATE small_deposits SET batch = ? WHERE user_id = ? AND batch IS NULL`).run(batch, userId);
+    return coins;
+  });
+}
+
+// ---------- tiers, stats ----------
+
+export function stats(db, userId) {
+  const r = db.prepare(`SELECT COALESCE(SUM(wager),0) wagered, COALESCE(SUM(payout - wager),0) profit, COUNT(*) bets
+                        FROM bets WHERE user_id = ?`).get(userId);
+  const dep = db.prepare('SELECT COALESCE(SUM(coins),0) c FROM deposits WHERE user_id = ?').get(userId).c;
+  return { wagered: r.wagered, profit: r.profit, bets: r.bets, deposited: dep };
+}
+
+export function tierFor(wagered) {
+  let i = 0;
+  config.tiers.forEach((t, j) => { if (wagered >= t.minWagered) i = j; });
+  const next = config.tiers[i + 1] ?? null;
+  return { index: i, ...config.tiers[i], next: next && { name: next.name, minWagered: next.minWagered } };
+}
+
+// ---------- recording bets ----------
+
+// Insert the bet row and accrue rakeback. Call inside a transaction after balances moved.
+export function recordBet(db, u, game, wager, payout, result, nonce, seedHash, clientSeed) {
+  db.prepare(`INSERT INTO bets (user_id,game,wager,payout,server_seed_hash,client_seed,nonce,result)
+              VALUES (?,?,?,?,?,?,?,?)`).run(u.id, game, wager, payout, seedHash, clientSeed, nonce, String(result));
+  const wageredBefore = db.prepare('SELECT COALESCE(SUM(wager),0) w FROM bets WHERE user_id = ?').get(u.id).w - wager;
+  const rate = tierFor(wageredBefore).rakeback;
+  const milli = Math.floor(wager * (config.edge[game] ?? config.houseEdge) * rate * 1000);
+  if (milli > 0) db.prepare('UPDATE users SET rakeback_milli = rakeback_milli + ? WHERE id = ?').run(milli, u.id);
+}
+
+export function checkWager(wager) {
+  if (!Number.isInteger(wager) || wager < config.minBet || wager > config.maxBet)
+    throw new Error(`wager must be a whole number between ${config.minBet} and ${config.maxBet}`);
+}
+
+// One-shot games (coinflip, roulette): debit, play, credit, record, all atomically.
+// play(user) -> { payout, result }
+export function placeBet(db, userId, game, wager, play) {
+  checkWager(wager);
+  return tx(db, () => {
+    const u = userById(db, userId);
+    assertCanPlay(u);
     if (u.balance < wager) throw new Error('insufficient balance');
-    const { payout, result } = play(u);
-    db.prepare('UPDATE users SET balance = balance - ? + ?, nonce = nonce + 1 WHERE id = ?')
-      .run(wager, payout, userId);
-    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'bet', ?, ?)")
-      .run(userId, -wager, game);
-    if (payout > 0)
-      db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'win', ?, ?)")
-        .run(userId, payout, game);
-    db.prepare(`INSERT INTO bets (user_id,game,wager,payout,server_seed_hash,client_seed,nonce,result)
-                VALUES (?,?,?,?,?,?,?,?)`)
-      .run(userId, game, wager, payout, hashSeed(u.server_seed), u.client_seed, u.nonce, result);
-    return { balance: u.balance - wager + payout, wager, payout, result, nonce: u.nonce };
+    const out = play(u);
+    const payout = Math.min(out.payout, config.maxPayout);
+    db.prepare('UPDATE users SET balance = balance - ? + ?, nonce = nonce + 1 WHERE id = ?').run(wager, payout, userId);
+    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'bet', ?, ?)").run(userId, -wager, game);
+    if (payout > 0) db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'win', ?, ?)").run(userId, payout, game);
+    recordBet(db, u, game, wager, payout, out.result, u.nonce, hashSeed(u.server_seed), u.client_seed);
+    return { ...out, balance: u.balance - wager + payout, wager, payout, nonce: u.nonce };
+  });
+}
+
+// Multi-step games (crash, mines): take the wager and open a round.
+// makeState(user) -> initial state object (uses user's seeds + nonce).
+export function openRound(db, userId, game, wager, makeState) {
+  checkWager(wager);
+  return tx(db, () => {
+    const u = userById(db, userId);
+    assertCanPlay(u);
+    if (db.prepare("SELECT 1 FROM rounds WHERE user_id = ? AND game = ? AND status = 'open'").get(userId, game))
+      throw new Error(`you already have a ${game} round in progress`);
+    if (u.balance < wager) throw new Error('insufficient balance');
+    const state = makeState(u);
+    db.prepare('UPDATE users SET balance = balance - ?, nonce = nonce + 1 WHERE id = ?').run(wager, userId);
+    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'bet', ?, ?)").run(userId, -wager, game);
+    const r = db.prepare(`INSERT INTO rounds (user_id,game,wager,state,status,created_ms,server_seed_hash,client_seed,nonce)
+                          VALUES (?,?,?,?, 'open', ?,?,?,?)`)
+      .run(userId, game, wager, JSON.stringify(state), Date.now(), hashSeed(u.server_seed), u.client_seed, u.nonce);
+    return { roundId: Number(r.lastInsertRowid), balance: u.balance - wager, nonce: u.nonce };
+  });
+}
+
+export function getRound(db, roundId, userId = null) {
+  const r = db.prepare('SELECT * FROM rounds WHERE id = ?').get(roundId);
+  if (!r || (userId !== null && r.user_id !== userId)) throw new Error('round not found');
+  return { ...r, state: JSON.parse(r.state) };
+}
+
+export function saveRoundState(db, roundId, state) {
+  db.prepare('UPDATE rounds SET state = ? WHERE id = ?').run(JSON.stringify(state), roundId);
+}
+
+// Close a round: credit payout (may be 0), record the bet. Idempotent.
+export function settleRound(db, roundId, payout, result, finalState) {
+  return tx(db, () => {
+    const r = getRound(db, roundId);
+    if (r.status !== 'open') return { already: true };
+    payout = Math.min(Math.max(0, Math.floor(payout)), config.maxPayout);
+    const u = userById(db, r.user_id);
+    if (payout > 0) {
+      db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(payout, u.id);
+      db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'win', ?, ?)").run(u.id, payout, r.game);
+    }
+    db.prepare("UPDATE rounds SET status = 'settled', state = ? WHERE id = ?").run(JSON.stringify(finalState ?? r.state), roundId);
+    recordBet(db, u, r.game, r.wager, payout, result, r.nonce, r.server_seed_hash, r.client_seed);
+    return { payout, balance: u.balance + payout };
+  });
+}
+
+// ---------- rewards ----------
+
+export function claimDaily(db, userId, now = Date.now()) {
+  return tx(db, () => {
+    const u = userById(db, userId);
+    assertCanPlay(u);
+    const s = stats(db, userId);
+    // Depositors only: stops alt accounts farming free coins.
+    if (s.deposited < weiToCoins(config.minDepositWei))
+      throw new Error('the daily reward unlocks after your first deposit');
+    if (u.daily_claimed_ms && now - u.daily_claimed_ms < config.dailyCooldownMs)
+      throw new Error('daily reward already claimed');
+    const amount = tierFor(s.wagered).daily;
+    db.prepare('UPDATE users SET balance = balance + ?, daily_claimed_ms = ? WHERE id = ?').run(amount, now, userId);
+    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'bonus', ?, 'daily')").run(userId, amount);
+    return { amount, balance: u.balance + amount };
+  });
+}
+
+export function claimRakeback(db, userId) {
+  return tx(db, () => {
+    const u = userById(db, userId);
+    assertCanPlay(u);
+    const coins = Math.floor(u.rakeback_milli / 1000);
+    if (coins < 1) throw new Error('no rakeback to claim yet');
+    db.prepare('UPDATE users SET balance = balance + ?, rakeback_milli = rakeback_milli - ? WHERE id = ?').run(coins, coins * 1000, userId);
+    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'bonus', ?, 'rakeback')").run(userId, coins);
+    return { amount: coins, balance: u.balance + coins };
+  });
+}
+
+// ---------- settings, fairness ----------
+
+export const STAT_CHOICES = ['wallet', 'wagered', 'profit', 'none'];
+
+export function updateSettings(db, userId, s) {
+  const u = userById(db, userId);
+  const next = {
+    show_stat: s.showStat ?? u.show_stat,
+    private_wallet: s.privateWallet ?? !!u.private_wallet,
+    private_wagered: s.privateWagered ?? !!u.private_wagered,
+    private_profit: s.privateProfit ?? !!u.private_profit,
+  };
+  if (!STAT_CHOICES.includes(next.show_stat)) throw new Error('invalid stat');
+  db.prepare('UPDATE users SET show_stat=?, private_wallet=?, private_wagered=?, private_profit=? WHERE id=?')
+    .run(next.show_stat, next.private_wallet ? 1 : 0, next.private_wagered ? 1 : 0, next.private_profit ? 1 : 0, userId);
+  return next;
+}
+
+// Reveal the current server seed (so past bets can be verified) and start a new one.
+export function rotateSeed(db, userId, clientSeed = null) {
+  return tx(db, () => {
+    const u = userById(db, userId);
+    if (db.prepare("SELECT 1 FROM rounds WHERE user_id = ? AND status = 'open'").get(userId))
+      throw new Error('finish your open crash/mines round first');
+    const cs = clientSeed && /^[\w-]{1,32}$/.test(clientSeed) ? clientSeed : newSeed().slice(0, 16);
+    const fresh = newSeed();
+    db.prepare('UPDATE users SET server_seed = ?, client_seed = ?, nonce = 0 WHERE id = ?').run(fresh, cs, userId);
+    return { revealedServerSeed: u.server_seed, revealedHash: hashSeed(u.server_seed), oldClientSeed: u.client_seed,
+             betsMade: u.nonce, newServerSeedHash: hashSeed(fresh), newClientSeed: cs };
   });
 }

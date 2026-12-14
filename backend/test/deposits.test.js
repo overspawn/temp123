@@ -77,8 +77,10 @@ test('watcher credits external AND internal (exchange) transfers once, skips dus
   };
   const { rpc, calls } = fakeAlchemy(chain);
   config.confirmations = 2;
+  // 0.01 ETH is credited directly. 0.001 + 0.002 + 0.003 are each below the 0.005 minimum,
+  // so they are held and credited together (one batch) once their total reaches it.
   const r = await scan(db, rpc);
-  assert.equal(r.credited, 4);
+  assert.equal(r.credited, 2);
   const bal = () => db.prepare('SELECT balance FROM users WHERE id=?').get(u.id).balance;
   assert.equal(bal(), 10_000 + 1_000 + 2_000 + 3_000);
 

@@ -21,12 +21,14 @@ export function openDb(path = ':memory:') {
       nonce INTEGER NOT NULL DEFAULT 0
     );
 
-    -- Append-only record of every balance change. kind is deposit | bet | win.
-    -- There is intentionally NO withdrawal or transfer kind.
+    -- Append-only record of every balance change.
+    --   deposit: verified on-chain ETH   bet/win: games   bonus: daily reward / rakeback
+    --   refund: a jackpot nobody else joined
+    -- There is intentionally NO withdrawal, transfer or manual-adjustment kind.
     CREATE TABLE IF NOT EXISTS ledger (
       id INTEGER PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id),
-      kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win')),
+      kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund')),
       amount INTEGER NOT NULL,
       ref TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -67,10 +69,85 @@ export function openDb(path = ':memory:') {
       result TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    -- Open multi-step games (crash, mines). The wager is already debited while open.
+    CREATE TABLE IF NOT EXISTS rounds (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      game TEXT NOT NULL,
+      wager INTEGER NOT NULL,
+      state TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('open','settled')),
+      created_ms INTEGER NOT NULL,
+      server_seed_hash TEXT NOT NULL,
+      client_seed TEXT NOT NULL,
+      nonce INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS jackpot_rounds (
+      id INTEGER PRIMARY KEY,
+      status TEXT NOT NULL CHECK (status IN ('open','done','refunded')),
+      server_seed TEXT NOT NULL,
+      created_ms INTEGER NOT NULL,
+      ends_ms INTEGER,
+      pot INTEGER NOT NULL DEFAULT 0,
+      winner_user_id INTEGER REFERENCES users(id),
+      payout INTEGER,
+      roll REAL,
+      drawn_ms INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS jackpot_entries (
+      id INTEGER PRIMARY KEY,
+      round_id INTEGER NOT NULL REFERENCES jackpot_rounds(id),
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      amount INTEGER NOT NULL,
+      created_ms INTEGER NOT NULL
+    );
+
+    -- Transfers below the minimum deposit, waiting until their total reaches it.
+    CREATE TABLE IF NOT EXISTS small_deposits (
+      key TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      wei TEXT NOT NULL,
+      batch TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS bets_user ON bets(user_id);
+    CREATE INDEX IF NOT EXISTS bets_time ON bets(created_at);
+    CREATE INDEX IF NOT EXISTS rounds_open ON rounds(status, game);
+    CREATE INDEX IF NOT EXISTS jackpot_entries_round ON jackpot_entries(round_id);
   `);
-  // Add columns to databases created by older versions.
-  const have = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
-  for (const [col, type] of [['deposit_cursor', 'INTEGER'], ['last_balance', 'TEXT']])
-    if (!have.has(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
+  migrate(db);
   return db;
+}
+
+// Bring databases created by older versions up to date.
+function migrate(db) {
+  const have = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+  const cols = [
+    ['deposit_cursor', 'INTEGER'], ['last_balance', 'TEXT'], ['name', 'TEXT'],
+    ['show_stat', "TEXT NOT NULL DEFAULT 'wagered'"],
+    ['private_wallet', 'INTEGER NOT NULL DEFAULT 0'], ['private_wagered', 'INTEGER NOT NULL DEFAULT 0'],
+    ['private_profit', 'INTEGER NOT NULL DEFAULT 0'],
+    ['daily_claimed_ms', 'INTEGER'], ['rakeback_milli', 'INTEGER NOT NULL DEFAULT 0'],
+  ];
+  for (const [col, type] of cols) if (!have.has(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
+
+  // Older ledgers only allowed deposit/bet/win. SQLite cannot change a CHECK, so rebuild.
+  const ledgerSql = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'ledger'").get().sql;
+  if (!ledgerSql.includes("'bonus'")) {
+    db.exec(`BEGIN;
+      CREATE TABLE ledger_new (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund')),
+        amount INTEGER NOT NULL,
+        ref TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')));
+      INSERT INTO ledger_new SELECT id, user_id, kind, amount, ref, created_at FROM ledger;
+      DROP TABLE ledger;
+      ALTER TABLE ledger_new RENAME TO ledger;
+      COMMIT;`);
+  }
 }
