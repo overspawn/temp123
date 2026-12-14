@@ -1,0 +1,83 @@
+package club.blockbet.plugin.station;
+
+import club.blockbet.plugin.BlockBet;
+import club.blockbet.plugin.Theme;
+import java.util.ArrayList;
+import java.util.List;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * /bbstation place <game> [id] | remove [id] | rebuild [id] | list
+ * Places physical games. It can't touch anyone's coins: rounds live in the backend and settle on
+ * their own, so removing a station mid-round still pays or refunds everyone.
+ */
+public final class StationCommand implements CommandExecutor, TabCompleter {
+    private final BlockBet plugin;
+    public StationCommand(BlockBet plugin) { this.plugin = plugin; }
+
+    @Override
+    public boolean onCommand(@NotNull CommandSender s, @NotNull Command cmd, @NotNull String label, String @NotNull [] a) {
+        if (!(s instanceof Player p)) { s.sendMessage("Run this in game, standing where the station should go."); return true; }
+        Stations st = plugin.stations();
+        String sub = a.length > 0 ? a[0].toLowerCase() : "help";
+        plugin.getLogger().info("[stations] " + p.getName() + " ran /bbstation " + String.join(" ", a));
+        switch (sub) {
+            case "place" -> {
+                if (a.length < 2 || !Stations.TYPES.contains(a[1].toLowerCase())) { usage(p); return true; }
+                String type = a[1].toLowerCase();
+                String id = a.length > 2 ? a[2].toLowerCase() : st.nextId(type);
+                if (!id.matches("[a-z0-9_-]{1,29}")) { Theme.send(p, Theme.LOSS.text(p, "Ids are 1-29 characters: a-z, 0-9, _ or -.")); return true; }
+                if (st.get(id) != null) { Theme.send(p, Theme.LOSS.text(p, "There is already a station called " + id + ".")); return true; }
+                String err = st.place(p, type, id);
+                if (err != null) Theme.send(p, Theme.LOSS.text(p, "Can't place it here: " + err + "."));
+                else Theme.send(p, Theme.WIN.text(p, "Placed " + type + " station ").append(Theme.ACCENT.text(p, id))
+                        .append(Theme.MUTED.text(p, ". It faces you; players stand where you are.")));
+            }
+            case "remove", "rebuild" -> {
+                Station target = a.length > 1 ? st.get(a[1].toLowerCase()) : st.nearest(p, 12);
+                if (target == null) { Theme.send(p, Theme.LOSS.text(p, a.length > 1 ? "No station called " + a[1] + "." : "No station within 12 blocks.")); return true; }
+                if (sub.equals("remove")) {
+                    st.remove(target);
+                    Theme.send(p, Theme.MUTED.text(p, "Removed " + target.id + ". Any round still running settles on its own."));
+                } else {
+                    target.build();
+                    Theme.send(p, Theme.MUTED.text(p, "Rebuilt " + target.id + "."));
+                }
+            }
+            case "list" -> {
+                if (st.all().isEmpty()) { Theme.send(p, Theme.MUTED.text(p, "No stations yet. /bbstation place <game>")); return true; }
+                Theme.send(p, Theme.TEXT.text(p, st.all().size() + " station(s):"));
+                for (Station x : st.all()) {
+                    var l = x.loc(0, 0, 0);
+                    p.sendMessage(Theme.MUTED.text(p, "  " + x.id + "  ").append(Theme.TEXT.text(p, x.type))
+                            .append(Theme.MUTED.text(p, "  " + l.getWorld().getName() + " " + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ())));
+                }
+            }
+            default -> usage(p);
+        }
+        return true;
+    }
+
+    private void usage(Player p) {
+        Theme.send(p, Theme.TEXT.text(p, "Physical stations"));
+        p.sendMessage(Theme.MUTED.text(p, "  /bbstation place <coinflip|roulette|crash|mines|jackpot> [id]  builds it in front of you"));
+        p.sendMessage(Theme.MUTED.text(p, "  /bbstation remove [id]   (nearest if no id)"));
+        p.sendMessage(Theme.MUTED.text(p, "  /bbstation rebuild [id]  repairs the blocks"));
+        p.sendMessage(Theme.MUTED.text(p, "  /bbstation list"));
+    }
+
+    @Override
+    public List<String> onTabComplete(@NotNull CommandSender s, @NotNull Command c, @NotNull String l, String @NotNull [] a) {
+        if (a.length == 1) return List.of("place", "remove", "rebuild", "list");
+        if (a.length == 2 && a[0].equalsIgnoreCase("place")) return Stations.TYPES;
+        if (a.length == 2 && (a[0].equalsIgnoreCase("remove") || a[0].equalsIgnoreCase("rebuild"))) {
+            List<String> ids = new ArrayList<>(); plugin.stations().all().forEach(x -> ids.add(x.id)); return ids;
+        }
+        return List.of();
+    }
+}

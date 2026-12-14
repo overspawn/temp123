@@ -4,7 +4,8 @@ A Minecraft-oriented casino server. (Working name, subject to change.)
 
 ## Status
 
-Early planning. Nothing built yet.
+Backend, plugin, five games (menu and physical stations), rewards, leaderboards and the deposit watcher are built
+and tested. See `docs/DESIGN.md` for what's left before launch, and `plugin/README.md` for commands.
 
 ## Running it on a VPS (Ubuntu 24.04)
 On a fresh VPS, as root:

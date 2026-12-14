@@ -34,16 +34,17 @@ test('admin functions never write to the database', () => {
 
 test('balances only change through deposits, games and rule-based bonuses', () => {
   // Every place in the code that adds to a balance must be one of the known, rule-based paths.
-  const files = ['ledger.js', 'games/crash.js', 'games/mines.js', 'games/jackpot.js', 'games/roulette.js', 'games/coinflip.js', 'server.js', 'watcher.js', 'admin.js', 'leaderboard.js'];
-  const allowed = ['creditDeposit', 'placeBet', 'settleRound', 'claimDaily', 'claimRakeback', 'settleJackpot'];
+  const files = ['ledger.js', 'games/crash.js', 'games/mines.js', 'games/jackpot.js', 'games/roulette.js', 'games/coinflip.js', 'games/table.js', 'server.js', 'watcher.js', 'admin.js', 'leaderboard.js'];
+  // Table games: settleTableBet pays a finished bet by the game's rules; refundTableBet returns an unanswered coinflip challenge.
+  const allowed = ['creditDeposit', 'placeBet', 'settleRound', 'claimDaily', 'claimRakeback', 'settleJackpotRound', 'settleTableBet', 'refundTableBet'];
   for (const f of files) {
     const src = readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
     const lines = src.split('\n');
     lines.forEach((line, i) => {
       if (!/balance = balance \+/.test(line)) return;
-      // find the enclosing exported function name
-      let j = i; while (j >= 0 && !/^export function (\w+)/.test(lines[j])) j--;
-      const fn = j >= 0 ? lines[j].match(/^export function (\w+)/)[1] : '?';
+      // find the enclosing top-level function (exported or not)
+      let j = i; while (j >= 0 && !/^(export )?function (\w+)/.test(lines[j])) j--;
+      const fn = j >= 0 ? lines[j].match(/^(export )?function (\w+)/)[2] : '?';
       assert.ok(allowed.includes(fn), `${f}:${i + 1} adds to a balance inside ${fn}()`);
     });
   }

@@ -14,6 +14,7 @@ Paper 26.4 (Java 25). Players can join from 1.8.9 to 26.4 through ViaVersion + V
   - `/roulette` European wheel as redstone (red), coal (black) and emerald (green) blocks; the strip scrolls in wheel order.
   - `/jackpot` everyone throws coins into one loot chest; your chance = your share. Players in the round are told who won.
   Every game settles on the backend first; animations only reveal the real result.
+- **Physical stations**: every game also has an in-world version that the plugin builds (see below).
 - `/leaderboard` (`/lb`) High Scores: All Time / Last Month / Last Week / Last 24 Hours, six boards, podium, pages, your ranks, search by name (`/lb <name>`).
 - `/rewards` (`/vip`) daily reward (after a first deposit), rakeback, tier progress and the tier ladder. Also `/daily`, `/rakeback`.
 - `/settings` pick the stat under your name (wallet, wagered, profit or nothing) and make each stat private.
@@ -23,6 +24,32 @@ Paper 26.4 (Java 25). Players can join from 1.8.9 to 26.4 through ViaVersion + V
 - Huge-win chat broadcast above `big-win-profit` (net profit). Play reminders every `reminder-minutes`; no play limits.
 - Wager-gated worlds via `world-access` (bypass permission `blockbet.worldbypass`).
 - Colors: exact hex on 1.16+, hand-picked classic colors on older clients. Menu items only use blocks that exist back to 1.8.
+
+## Physical stations
+Owners build in-world versions of the games with `/bbstation` (permission `blockbet.stations`, default op).
+Stand where players should stand, face north, south, east or west, and run:
+```
+/bbstation place <coinflip|roulette|crash|mines|jackpot> [id]
+/bbstation remove [id]      (nearest station if no id; any running round still settles on its own)
+/bbstation rebuild [id]     (puts the blocks back after a layout update or griefing)
+/bbstation list
+```
+The build appears two blocks in front of you, facing you. Build as many of each as you like, with at least
+one block between stations. Station blocks can't be broken, burned, blown up or pushed by pistons.
+
+| Station | How it plays |
+|---|---|
+| Coinflip table | Click gold or iron to open a challenge; someone else clicks to take the other side. Player vs player. |
+| Roulette board | Click a redstone, emerald or coal pad to bet. The first bet starts a 15 s window; one spin pays everyone at that board. |
+| Crash tower | Click the launch pad to join (optional auto cash-out). One shared rocket: the light climbs the glass; click the pad again to cash out before it pops. |
+| Mines wall | One player per board, others watch. Click stone to mine it, click the gold block to cash out. Leave mid-round and the round waits for you at any mines board. |
+| Jackpot pedestal | Click the chest to throw coins in. Each pedestal has its own pot, separate from `/jackpot`. |
+
+Clicking a station opens a small chest menu (wager, side, settings) that works on every client version; the
+result then plays out in the world for everyone watching. Odds and payouts are exactly the menu games' ones.
+
+**One game at a time:** a player with an open round at a station can't start a menu game, and the other way round
+("finish your game at the casino tables first" / "finish your game in the /casino menu first").
 
 ## Build
 Needs a Java 25 JDK (no Maven install needed). From this folder:

@@ -16,8 +16,23 @@ Enforced in code, not just policy:
 | ETH deposit watcher, HD addresses, minimum deposit, sweep CLI | Built, tested |
 | Leaderboards, ranks, VIP tiers, daily reward, rakeback, settings/privacy | Built, tested |
 | Minecraft plugin (Paper 26.4 + Via, 1.8.9+) | Built, tested |
+| Physical stations for all five games (`/bbstation`) | Built, tested (bots on 1.8.8, 1.20.4, 26.1) |
 | Live admin-dealt blackjack event | Later |
 | Website at blockbet.club | Later |
+
+## Physical stations
+In-world versions of every game, built by the plugin (`/bbstation`, permission `blockbet.stations`). Placing,
+removing or rebuilding a station never touches coins: all bets live in the backend (`games/table.js`,
+`table_rounds` / `table_bets`), and rounds settle or refund on the backend's own 1 s timer even if a station
+is removed or the server restarts.
+- **Shared rounds** for roulette and crash: one round per station, its own server seed. The seed hash is shown
+  while betting is open and the seed is revealed afterwards; result = `roll(seed, game, roundId)`.
+- **Coinflip** is player vs player at a table: the challenger's coins are held, the taker gets the other side,
+  and an untaken challenge is refunded after `TABLE_COINFLIP_EXPIRE_SEC` seconds (default 300).
+- **Mines** reuses the normal mines round, marked physical; one player per board.
+- **Jackpot** pedestals each have their own pot (`jackpot_rounds.station`).
+- **One game at a time per player** is enforced by the backend, not the plugin: a menu game is refused while the
+  player has an open table bet or physical mines round, and the other way round.
 
 ## Staff account guardrails
 Goal: even if an owner's or staff Minecraft account is hijacked, it cannot create or move coins.

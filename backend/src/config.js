@@ -23,6 +23,8 @@ export const config = {
 
   crash: { growthPerSec: 0.06, maxMultiplier: 1000 },
   jackpot: { countdownSec: num('JACKPOT_COUNTDOWN', 30), refundAfterSec: num('JACKPOT_REFUND_AFTER', 300) },
+  // Physical tables: betting window after the first bet, and how long an unanswered coinflip challenge waits.
+  tables: { rouletteBetSec: num('TABLE_ROULETTE_BET_SEC', 15), crashBetSec: num('TABLE_CRASH_BET_SEC', 10), coinflipExpireSec: num('TABLE_COINFLIP_EXPIRE_SEC', 300) },
 
   // VIP tiers by total coins wagered. rakeback = share of the house edge returned on every bet.
   tiers: [

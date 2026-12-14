@@ -2,6 +2,8 @@ package club.blockbet.plugin;
 
 import club.blockbet.plugin.game.BigWins;
 import club.blockbet.plugin.game.JackpotWatcher;
+import club.blockbet.plugin.station.StationCommand;
+import club.blockbet.plugin.station.Stations;
 import club.blockbet.plugin.ui.MenuListener;
 import java.util.List;
 import org.bukkit.command.PluginCommand;
@@ -23,6 +25,7 @@ public final class BlockBet extends JavaPlugin implements Listener {
     private WorldAccess worldAccess;
     private ChatPrompt chatPrompt;
     private JackpotWatcher jackpotWatcher;
+    private Stations stations;
 
     @Override
     public void onEnable() {
@@ -54,10 +57,20 @@ public final class BlockBet extends JavaPlugin implements Listener {
         AdminCommand admin = new AdminCommand(this);
         PluginCommand ac = getCommand("bbadmin");
         if (ac != null) { ac.setExecutor(admin); ac.setTabCompleter(admin); }
+        stations = new Stations(this);
+        pm.registerEvents(stations, this);
+        StationCommand sc = new StationCommand(this);
+        PluginCommand stc = getCommand("bbstation");
+        if (stc != null) { stc.setExecutor(sc); stc.setTabCompleter(sc); }
         if (!pm.isPluginEnabled("ViaVersion"))
             getLogger().info("ViaVersion not found: all players are treated as modern clients.");
         for (Player p : getServer().getOnlinePlayers()) profiles.refresh(p); // after /reload
         getLogger().info("BlockBet enabled. Backend: " + getConfig().getString("api-url"));
+    }
+
+    @Override
+    public void onDisable() {
+        if (stations != null) stations.shutdown();
     }
 
     @EventHandler
@@ -92,4 +105,5 @@ public final class BlockBet extends JavaPlugin implements Listener {
     public WorldAccess worldAccess() { return worldAccess; }
     public ChatPrompt chatPrompt() { return chatPrompt; }
     public JackpotWatcher jackpotWatcher() { return jackpotWatcher; }
+    public Stations stations() { return stations; }
 }

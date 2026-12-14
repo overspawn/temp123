@@ -47,7 +47,14 @@ commands:
   bbadmin:
     description: Read-only admin lookups (UUIDs in config admins only)
     usage: /bbadmin user <name|uuid> | stats | locked
+  bbstation:
+    description: Build physical casino stations (coinflip, roulette, crash, mines, jackpot)
+    usage: /bbstation place <game> [id] | remove [id] | rebuild [id] | list
+    permission: blockbet.stations
 permissions:
+  blockbet.stations:
+    description: Place and remove physical game stations (cannot touch coins)
+    default: op
   blockbet.worldbypass:
     description: Enter wager-gated worlds without meeting the requirement
     default: false

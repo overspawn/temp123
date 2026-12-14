@@ -104,6 +104,34 @@ export function openDb(path = ':memory:') {
       created_ms INTEGER NOT NULL
     );
 
+    -- Physical (in-world) tables: one shared round at a time per station.
+    -- coinflip = player vs player challenge; roulette/crash = everyone nearby bets on the same round.
+    CREATE TABLE IF NOT EXISTS table_rounds (
+      id INTEGER PRIMARY KEY,
+      game TEXT NOT NULL CHECK (game IN ('roulette','crash','coinflip')),
+      station TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('betting','running','done','refunded')),
+      server_seed TEXT NOT NULL,
+      created_ms INTEGER NOT NULL,
+      starts_ms INTEGER,
+      result TEXT,
+      done_ms INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS table_bets (
+      id INTEGER PRIMARY KEY,
+      round_id INTEGER NOT NULL REFERENCES table_rounds(id),
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      wager INTEGER NOT NULL,
+      choice TEXT,
+      auto REAL,
+      cashout REAL,
+      payout INTEGER,
+      status TEXT NOT NULL CHECK (status IN ('open','settled','refunded')),
+      created_ms INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS table_rounds_live ON table_rounds(station, status);
+    CREATE INDEX IF NOT EXISTS table_bets_round ON table_bets(round_id);
+
     -- Transfers below the minimum deposit, waiting until their total reaches it.
     CREATE TABLE IF NOT EXISTS small_deposits (
       key TEXT PRIMARY KEY,
@@ -133,6 +161,10 @@ function migrate(db) {
     ['daily_claimed_ms', 'INTEGER'], ['rakeback_milli', 'INTEGER NOT NULL DEFAULT 0'],
   ];
   for (const [col, type] of cols) if (!have.has(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
+
+  // Jackpot pots per station ('menu' = the /jackpot menu; physical stations each have their own pot).
+  const jp = new Set(db.prepare('PRAGMA table_info(jackpot_rounds)').all().map((c) => c.name));
+  if (!jp.has('station')) db.exec("ALTER TABLE jackpot_rounds ADD COLUMN station TEXT NOT NULL DEFAULT 'menu'");
 
   // Older ledgers only allowed deposit/bet/win. SQLite cannot change a CHECK, so rebuild.
   const ledgerSql = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'ledger'").get().sql;

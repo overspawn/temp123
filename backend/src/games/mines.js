@@ -23,18 +23,19 @@ export function minesMultiplier(mines, k) {
 
 const view = (r, extra = {}) => ({
   roundId: r.id, wager: r.wager, mines: r.state.count, revealed: r.state.revealed,
-  multiplier: minesMultiplier(r.state.count, r.state.revealed.length),
+  physical: !!r.state.physical, multiplier: minesMultiplier(r.state.count, r.state.revealed.length),
   nextMultiplier: minesMultiplier(r.state.count, r.state.revealed.length + 1), ...extra,
 });
 
-export function startMines(db, userId, wager, count) {
+// physical = played on an in-world mines board instead of the /mines menu (same game, same odds).
+export function startMines(db, userId, wager, count, physical = false) {
   if (!Number.isInteger(count) || count < 1 || count > 24) throw new Error('mines must be 1 to 24');
-  const r = openRound(db, userId, 'mines', wager, (u) => ({ count, mines: placeMines(u, count), revealed: [] }));
+  const r = openRound(db, userId, 'mines', wager, (u) => ({ count, mines: placeMines(u, count), revealed: [], ...(physical ? { physical: 1 } : {}) }));
   return { ...view(getRound(db, r.roundId)), balance: r.balance };
 }
 
-export function openMines(db, userId) {
-  const r = db.prepare("SELECT id FROM rounds WHERE user_id = ? AND game = 'mines' AND status = 'open'").get(userId);
+export function openMines(db, userId, physical = false) {
+  const r = db.prepare("SELECT id FROM rounds WHERE user_id = ? AND game = 'mines' AND status = 'open' AND COALESCE(json_extract(state, '$.physical'), 0) = ?").get(userId, physical ? 1 : 0);
   return r ? view(getRound(db, r.id)) : null;
 }
 

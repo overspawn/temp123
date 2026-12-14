@@ -10,6 +10,7 @@ import { roulette } from './games/roulette.js';
 import { startCrash, crashStatus, cashOutCrash, sweepCrash } from './games/crash.js';
 import { startMines, revealMine, cashOutMines, openMines } from './games/mines.js';
 import { joinJackpot, settleJackpot, jackpotView } from './games/jackpot.js';
+import * as TB from './games/table.js';
 import { leaderboard, ranks } from './leaderboard.js';
 import { adminUser, adminStats, adminLocked, findUser } from './admin.js';
 import { startBackups } from './backup.js';
@@ -52,17 +53,31 @@ export const HANDLERS = {
   'POST /daily/claim': (db, u) => L.claimDaily(db, u.id),
   'POST /rakeback/claim': (db, u) => L.claimRakeback(db, u.id),
 
-  'POST /bet/coinflip': (db, u, b) => L.placeBet(db, u.id, 'coinflip', b.wager, coinflip(b.side, b.wager)),
-  'POST /bet/roulette': (db, u, b) => L.placeBet(db, u.id, 'roulette', b.wager, roulette(b.color, b.wager)),
-  'POST /bet/crash/start': (db, u, b) => startCrash(db, u.id, b.wager, b.autoCashout ?? null),
+  // Menu games refuse to start while a physical game is open for this player (and the reverse below).
+  'POST /bet/coinflip': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'coinflip', b.wager, coinflip(b.side, b.wager)),
+  'POST /bet/roulette': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'roulette', b.wager, roulette(b.color, b.wager)),
+  'POST /bet/crash/start': (db, u, b) => menuGame(db, u) && startCrash(db, u.id, b.wager, b.autoCashout ?? null),
   'GET /bet/crash/status': (db, u, b, q) => crashStatus(db, Number(q.get('roundId')), u.id),
   'POST /bet/crash/cashout': (db, u, b) => cashOutCrash(db, b.roundId, u.id),
-  'POST /bet/mines/start': (db, u, b) => startMines(db, u.id, b.wager, b.mines),
+  'POST /bet/mines/start': (db, u, b) => menuGame(db, u) && startMines(db, u.id, b.wager, b.mines),
   'POST /bet/mines/reveal': (db, u, b) => revealMine(db, b.roundId, u.id, b.tile),
   'POST /bet/mines/cashout': (db, u, b) => cashOutMines(db, b.roundId, u.id),
   'GET /bet/mines/open': (db, u) => ({ round: openMines(db, u.id) }),
   'GET /jackpot': (db) => { settleJackpot(db); return jackpotView(db); },
-  'POST /jackpot/join': (db, u, b) => joinJackpot(db, u.id, b.wager),
+  'POST /jackpot/join': (db, u, b) => menuGame(db, u) && joinJackpot(db, u.id, b.wager),
+
+  // Physical (in-world) stations. Reveal/cash-out of a physical mines round use the /bet/mines routes above.
+  'GET /table/state': (db, u, b, q) => { TB.settleTables(db); return TB.tableView(db, q.get('station') ?? '', q.get('game') ?? '', u.id); },
+  'POST /table/roulette/bet': (db, u, b) => tableGame(db, u) && TB.betTableRoulette(db, u.id, b.station, b.color, b.wager),
+  'POST /table/crash/bet': (db, u, b) => tableGame(db, u) && TB.betTableCrash(db, u.id, b.station, b.wager, b.autoCashout ?? null),
+  'POST /table/crash/cashout': (db, u, b) => TB.cashOutTableCrash(db, u.id, b.station),
+  'POST /table/coinflip/open': (db, u, b) => tableGame(db, u) && TB.openTableCoinflip(db, u.id, b.station, b.side, b.wager),
+  'POST /table/coinflip/join': (db, u, b) => tableGame(db, u) && TB.joinTableCoinflip(db, u.id, b.station),
+  'POST /table/coinflip/cancel': (db, u, b) => TB.cancelTableCoinflip(db, u.id, b.station),
+  'POST /table/mines/start': (db, u, b) => tableGame(db, u) && startMines(db, u.id, b.wager, b.mines, true),
+  'GET /table/mines/open': (db, u) => ({ round: openMines(db, u.id, true) }),
+  'GET /table/jackpot': (db, u, b, q) => { settleJackpot(db); return jackpotView(db, Date.now(), station(q.get('station'))); },
+  'POST /table/jackpot/join': (db, u, b) => tableGame(db, u) && joinJackpot(db, u.id, b.wager, Date.now(), station(b.station)),
 
   'GET /leaderboard': (db, u, b, q) => leaderboard(db, q.get('board') ?? 'winners', q.get('period') ?? 'all', Number(q.get('page') ?? 0), u.id),
   'GET /ranks': (db, u, b, q) => {
@@ -75,6 +90,11 @@ export const HANDLERS = {
   'GET /admin/locked': (db) => ({ locked: adminLocked(db) }),
 };
 export const ROUTES = Object.keys(HANDLERS);
+
+function menuGame(db, u) { TB.assertNotPhysical(db, u.id); return true; }
+function tableGame(db, u) { TB.assertNotMenu(db, u.id); return true; }
+// Physical jackpot stations get their own pots; 'menu' is reserved for the /jackpot menu.
+function station(s) { if (!s || s === 'menu' || !/^[a-z0-9_-]{1,29}$/.test(s)) throw new Error('invalid station'); return 'st-' + s; }
 
 export function createApp(db) {
   return createServer(async (req, res) => {
@@ -102,7 +122,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (config.rpcUrl) startWatcher(db, makeRpc(config.rpcUrl));
   else console.warn('RPC_URL not set: deposit watcher disabled');
   if (config.pluginKey === 'dev-only-change-me') console.warn('PLUGIN_KEY is not set: using an insecure default');
-  setInterval(() => { try { settleJackpot(db); sweepCrash(db); } catch (e) { console.error('games:', e.message); } }, 1000);
+  setInterval(() => { try { settleJackpot(db); sweepCrash(db); TB.settleTables(db); } catch (e) { console.error('games:', e.message); } }, 1000);
   startBackups(db);
   createApp(db).listen(config.port, config.host, () => console.log(`BlockBet API on ${config.host}:${config.port}`));
 }
