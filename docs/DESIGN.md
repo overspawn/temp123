@@ -19,14 +19,14 @@ Enforced in code, not just policy:
 
 ## Deposits (TODO)
 1. Derive a unique deposit address per user from an HD wallet **xpub**. The server holds only the public key. Keep the seed offline.
-2. A watcher polls an Ethereum RPC (Alchemy, Infura or your own node) for incoming transfers to known addresses.
+2. A watcher uses an Alchemy Ethereum RPC to find incoming transfers (direct and internal) to known addresses.
 3. After `CONFIRMATIONS` blocks, call `creditDeposit(db, userId, txHash, wei)`. It is idempotent on `tx_hash`.
 4. Sweep collected ETH to cold storage or a multisig on a schedule.
 5. Consider USDC or an L2 for cheaper small deposits. Pin the ETH/USD price at deposit time if you price packs in dollars.
 
 ### Deposit setup (implemented in `backend/src/hd.js` and `watcher.js`)
 1. Generate a wallet **offline** (hardware wallet or air-gapped machine). Export only the account-level **xpub** for `m/44'/60'/0'` and set it as `DEPOSIT_XPUB`. Never put the seed or any private key on the server.
-2. Set `RPC_URL` to an Ethereum mainnet RPC (Alchemy, Infura, or your own node). Optionally tune `CONFIRMATIONS` (default 12) and `MIN_DEPOSIT_WEI` (default 0.001 ETH).
+2. Set `RPC_URL` to an **Alchemy** Ethereum mainnet URL. Optionally tune `CONFIRMATIONS` (default 12) and `MIN_DEPOSIT_WEI` (default 0.001 ETH).
 3. `GET /deposit` assigns the user's address (derived from their user id) after they accept the terms. Every ~20s the watcher reads each address's balance at head minus confirmations; when it changed, it asks Alchemy (`alchemy_getAssetTransfers`) for all ETH transfers into that address, **including internal transfers from contracts** (Coinbase and most exchanges send this way), checks the transaction succeeded, and credits each transfer once.
 4. Sweep funds with `backend/scripts/sweep.js`. It defaults to a dry run. With `--send` it asks you to confirm the safe address and type the deposit seed (hidden, never stored), checks the seed against every address, then moves each balance minus gas to `SAFE_ADDRESS`.
 5. `RPC_URL` must be an **Alchemy** Ethereum mainnet URL (the transfers API is Alchemy-specific). The first check of an address looks back `LOOKBACK_BLOCKS` (default 50,000, about 7 days); set `WATCHER_START_BLOCK` to rescan from a specific block.
