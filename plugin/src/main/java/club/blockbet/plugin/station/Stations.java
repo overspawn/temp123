@@ -126,6 +126,9 @@ public final class Stations implements Listener {
         return best;
     }
 
+    /** The station a block belongs to, or null. */
+    public Station stationAt(Block b) { return at(b); }
+
     private Station at(Block b) {
         for (Station s : byId.values()) if (s.contains(b)) return s;
         return null;

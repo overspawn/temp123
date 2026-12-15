@@ -57,6 +57,9 @@ commands:
     usage: /bbstation place <game> [id] | row <game> <count> | remove [id] | rebuild [id] | list
     permission: blockbet.stations
 permissions:
+  blockbet.build:
+    description: Break and place blocks while in creative mode (everyone else can't change the world)
+    default: op
   blockbet.stations:
     description: Place and remove physical game stations (cannot touch coins)
     default: op

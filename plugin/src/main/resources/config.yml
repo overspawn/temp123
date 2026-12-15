@@ -27,6 +27,14 @@ admins: []
 #     highroller: 1000000
 world-access: {}
 
+# The casino is a lobby: players can't break, place, take damage, get hungry, or pick up/drop items,
+# and carry locked shortcut items. OPs in creative mode can build. Players start at the world spawn
+# (set it with /setworldspawn) and anyone falling below void-y is sent back there.
+lobby:
+  enabled: true
+  spawn-on-join: true
+  void-y: -64
+
 # Shown in the 18+ popup. Changing the wording here does not force re-acceptance;
 # bump TERMS_VERSION in the backend for that.
 terms:

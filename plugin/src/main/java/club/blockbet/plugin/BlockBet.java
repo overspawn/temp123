@@ -59,6 +59,7 @@ public final class BlockBet extends JavaPlugin implements Listener {
         if (ac != null) { ac.setExecutor(admin); ac.setTabCompleter(admin); }
         stations = new Stations(this);
         pm.registerEvents(stations, this);
+        pm.registerEvents(new Lobby(this), this);
         StationCommand sc = new StationCommand(this);
         PluginCommand stc = getCommand("bbstation");
         if (stc != null) { stc.setExecutor(sc); stc.setTabCompleter(sc); }
