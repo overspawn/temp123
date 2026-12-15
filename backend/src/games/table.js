@@ -73,8 +73,8 @@ function spinTableRoulette(db, r, now) {
 
 // ------------------------------------------------------------------ horses
 // Five horses race down the five lanes of a track. Each race has a favourite and a long shot:
-// win chances 32 / 25 / 19 / 14 / 10 %, shuffled across the lanes by the (public) round id so the odds
-// are known while betting. Payout = (1 - edge) / chance. When betting closes, the winner and the full
+// win chances 32 / 25 / 19 / 14 / 10 %, shuffled across the lanes by the race's (public) number at that
+// track, so the odds of the next race are known before anyone bets. Payout = (1 - edge) / chance. When betting closes, the winner and the full
 // finishing order are drawn from the round's secret seed (revealed afterwards); the race then runs for
 // horsesRaceSec and pays out at the finish.
 export const HORSE_CHANCES = [0.32, 0.25, 0.19, 0.14, 0.10];
@@ -87,8 +87,12 @@ export function horseOdds(roundId) {
   return chance.map((c) => ({ chance: c, multiplier: Math.floor((1 - config.edge.horses) / c * 100) / 100 }));
 }
 
-function horseResult(r) {
-  const odds = horseOdds(r.id);
+// Race number at a track: how many horse races it had before this one (or in total, for the next race).
+const horseSeq = (db, station, id = null) => db.prepare(
+  `SELECT COUNT(*) c FROM table_rounds WHERE station = ? AND game = 'horses'${id ? ' AND id < ?' : ''}`).get(...(id ? [station, id] : [station])).c;
+
+function horseResult(db, r) {
+  const odds = horseOdds(horseSeq(db, r.station, r.id));
   let x = roll(r.server_seed, 'horses', r.id), winner = 4;
   for (let i = 0; i < 5; i++) { if (x < odds[i].chance) { winner = i; break; } x -= odds[i].chance; }
   const rest = [0, 1, 2, 3, 4].filter((i) => i !== winner);
@@ -113,11 +117,11 @@ export function betTableHorses(db, userId, station, lane, wager, now = Date.now(
 
 function advanceTableHorses(db, r, now) {
   if (r.status === 'betting' && now >= r.starts_ms) {
-    db.prepare("UPDATE table_rounds SET status = 'running', result = ? WHERE id = ?").run(horseResult(r).join(','), r.id);
+    db.prepare("UPDATE table_rounds SET status = 'running', result = ? WHERE id = ?").run(horseResult(db, r).join(','), r.id);
     return;
   }
   if (r.status === 'running' && now >= r.starts_ms + T().horsesRaceSec * 1000) {
-    const order = r.result.split(',').map(Number), odds = horseOdds(r.id);
+    const order = r.result.split(',').map(Number), odds = horseOdds(horseSeq(db, r.station, r.id));
     for (const b of betsOf(db, r.id)) {
       const lane = Number(b.choice);
       settleTableBet(db, r, b, lane === order[0] ? payoutAt(b.wager, odds[lane].multiplier) : 0, `horse ${order[0] + 1} won (${r.result})`);
@@ -261,7 +265,7 @@ export function tableView(db, station, game, viewerId = null, now = Date.now()) 
     if (r.status === 'betting') round.closesInMs = r.starts_ms ? Math.max(0, r.starts_ms - now) : null;
     if (r.status === 'running' && game === 'crash') { round.elapsedMs = now - r.starts_ms; round.multiplier = multiplierAt(now - r.starts_ms); round.growthPerSec = config.crash.growthPerSec; }
     if (game === 'horses') {
-      round.horses = horseOdds(r.id);
+      round.horses = horseOdds(horseSeq(db, station, r.id));
       if (r.status === 'running') { round.elapsedMs = now - r.starts_ms; round.raceMs = T().horsesRaceSec * 1000; round.order = r.result.split(',').map(Number); }
     }
   }
@@ -270,7 +274,8 @@ export function tableView(db, station, game, viewerId = null, now = Date.now()) 
     doneAgoMs: now - lastRow.done_ms, bets: betsOf(db, lastRow.id).map(bet) };
   const history = db.prepare("SELECT result FROM table_rounds WHERE station = ? AND game = ? AND status = 'done' ORDER BY id DESC LIMIT 8")
     .all(station, game).map((x) => x.result);
-  return { station, game, round, last, history };
+  const next = game === 'horses' && !r ? { horses: horseOdds(horseSeq(db, station)) } : null;
+  return { station, game, round, last, history, next };
 }
 
 // ------------------------------------------------------------------ one game at a time

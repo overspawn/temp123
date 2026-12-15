@@ -55,8 +55,10 @@ test('winners follow the odds over many races', () => {
   const wins = [0, 0, 0, 0, 0], expected = [0, 0, 0, 0, 0];
   let t = Date.now();
   for (let i = 0; i < 1500; i++) {
+    const nextOdds = TB.tableView(db, 'sim', 'horses', a.id, t).next.horses;
     const r = TB.betTableHorses(db, a.id, 'sim', 0, 10, t);
-    const odds = TB.horseOdds(r.roundId);
+    const odds = r.round.horses;
+    assert.deepEqual(odds, nextOdds);                  // the odds shown before betting are the race's odds
     odds.forEach((h, lane) => { expected[lane] += h.chance; });
     t += config.tables.horsesBetSec * 1000 + 5; TB.settleTables(db, t);
     const run = TB.tableView(db, 'sim', 'horses', a.id, t + 1).round;

@@ -15,6 +15,7 @@ Paper 26.4 (Java 25). Players can join from 1.8.9 to 26.4 through ViaVersion + V
   - `/jackpot` everyone throws coins into one loot chest; your chance = your share. Players in the round are told who won.
   - `/blackjack` (`/bj`) against the house: 6 decks, blackjack pays 6:5, dealer hits soft 17, double on two cards, one split.
   - `/dice` roll 0.00-99.99 under or over a target; `/limbo` pick a target multiplier; `/slots` three ore reels (3 diamonds 500x); `/keno` pick 1-10 of 40 numbers, 10 drawn, low/medium/high risk, up to 1000x. 4% edge each.
+  - Name tags: `[Tier] Name $12,345.67` on every client version: the VIP tier coloured, then the chosen stat (wallet $, wagered W, or profit) with commas and decimals, coloured by size (grey, white, green, aqua, purple, gold, red past 10M).
   - `/race` the weekly wager race: 0.5% of the week's paid bets shared by the top 10 (real coins, wager once before tipping).
   - `/ref` your referral code (your name), `/ref <code>` before your first deposit, `/ref claim`: referrers earn 10% of the house edge on their players' paid bets.
   - Rain: every 30 minutes, 10 promo coins are split between depositors who chatted in the last 10 minutes.
@@ -78,6 +79,7 @@ Approximate sizes (width x height x depth, depth measured away from you):
 | Jackpot dais | 7 x 5 x 7 | |
 | Plinko board | 7 x 7 x 3 | |
 | Blackjack table | 7 x 5 x 4 | |
+| Horse racing booth | 5 x 5 x 3 | not a track: it runs 5 horses down the race track set in `horse-track` (config.yml); shared races, a favourite and a long shot each race |
 | Slot machine / dice / limbo / keno table | 5 x 5 x 3 | a 3x2 screen over an emerald button; results queue up |
 | Leaderboard wall | 7 x 6 x 2 | not a game: a 5x3 screen cycling top wagered/winners (week) and biggest/luckiest wins; click for /leaderboard |
 | Roulette ring | 15 x 2 x 16 | flat; players walk in through the gold gap on your side. A row of 3 is 47 wide |

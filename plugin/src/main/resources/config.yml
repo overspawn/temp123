@@ -30,6 +30,13 @@ world-access: {}
 # The casino is a lobby: players can't break, place, take damage, get hungry, or pick up/drop items,
 # and carry locked shortcut items. OPs in creative mode can build. Players start at the world spawn
 # (set it with /setworldspawn) and anyone falling below void-y is sent back there.
+# The race track the horse racing booth runs horses on (the casino map's track, west of the casino).
+horse-track:
+  lanes-x: [213.5, 216.5, 219.5, 222.5, 225.5]
+  y: 41
+  start-z: 153.5
+  finish-z: 199.5
+
 # Chat rain: promo coins split between recent chatters (amount and limits are set in the backend).
 rain:
   enabled: true

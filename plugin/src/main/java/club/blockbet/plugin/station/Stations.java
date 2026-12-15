@@ -37,7 +37,7 @@ import org.bukkit.inventory.EquipmentSlot;
 
 /** All physical stations: saved in stations.yml, protected from griefing, ticked while players are near. */
 public final class Stations implements Listener {
-    public static final List<String> TYPES = List.of("coinflip", "roulette", "crash", "mines", "jackpot", "plinko", "blackjack", "leaderboard", "slots", "dice", "limbo", "keno");
+    public static final List<String> TYPES = List.of("coinflip", "roulette", "crash", "mines", "jackpot", "plinko", "blackjack", "leaderboard", "slots", "dice", "limbo", "keno", "horses");
     private final BlockBet plugin;
     private final File file;
     private final Map<String, Station> byId = new LinkedHashMap<>();
@@ -68,6 +68,7 @@ public final class Stations implements Listener {
             case "dice" -> new DiceStation(plugin, id, origin, facing);
             case "limbo" -> new LimboStation(plugin, id, origin, facing);
             case "keno" -> new KenoStation(plugin, id, origin, facing);
+            case "horses" -> new HorseBooth(plugin, id, origin, facing);
             default -> throw new IllegalArgumentException("unknown station type " + type);
         };
     }
@@ -247,6 +248,8 @@ public final class Stations implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onFrameInteract(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        // race horses and other station entities can't be ridden, renamed or used
+        if (e.getRightClicked().getScoreboardTags().contains("blockbet-holo")) { e.setCancelled(true); return; }
         if (!e.getRightClicked().getScoreboardTags().contains(Screen.TAG)) return;
         e.setCancelled(true);
         if (e.getHand() == EquipmentSlot.HAND) frameClick(e.getPlayer(), e.getRightClicked(), false);
