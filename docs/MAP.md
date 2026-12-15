@@ -3,7 +3,7 @@
 The casino map (the sandstone palace on an island, from the owners' `.schematic`) with every BlockBet station
 placed. Coordinates are for the map pasted with its corner at 0,0,0, which is how the delivered world is set up.
 
-## Layout (version 2)
+## Layout (version 3)
 
 | Where | Stations |
 |---|---|
@@ -12,7 +12,7 @@ placed. Coordinates are for the map pasted with its corner at 0,0,0, which is ho
 | East wing (stand y 45) | crash-1 (z 171), blackjack-3 (z 180), blackjack-4 (z 196), crash-2 (z 205) |
 | Corner rooms | coinflip-1 (NW), coinflip-2 (NE), coinflip-3 (SW), coinflip-4 (SE) |
 | Halls | blackjack-5 (north hall, by the stairs), blackjack-6 and blackjack-7 (south hall) |
-| Top room (floor y 60, stand y 61) | mines-1..5 along the north side, mines-6..10 along the south side, jackpot-1 at the west end |
+| Top room (floor y 60, stand y 61) | mines-1..5 along the north side, mines-6..10 along the south side, jackpot-1 and limbo-1 at the west end, slots-1 and dice-1 at the east end |
 | Outside, by spawn | leaderboard-1 and leaderboard-2 on either side of the path |
 
 These replace the original builder's 20 non-working card tables (8 in the wings, 4 big ones in the corner rooms,
@@ -65,6 +65,9 @@ Stand at each spot with the given yaw (0 south, 90 west, 180 north, -90 east) an
 /tp @s 304.5 61 199.5 0 0    then  /bbstation place mines mines-9
 /tp @s 313.5 61 199.5 0 0    then  /bbstation place mines mines-10
 /tp @s 271.5 61 179.5 90 0    then  /bbstation place jackpot jackpot-1
+/tp @s 317.5 61 178.5 -90 0    then  /bbstation place slots slots-1
+/tp @s 317.5 61 196.5 -90 0    then  /bbstation place dice dice-1
+/tp @s 265.5 61 196.5 90 0    then  /bbstation place limbo limbo-1
 /tp @s 307.5 44 172.5 0 0    then  /bbstation row roulette 3
 ```
 
@@ -81,7 +84,7 @@ lose nothing.
 
 ## Installing the delivered world
 
-Get `blockbet-casino-map-v2.zip`. Stop Minecraft, replace `/opt/mc/casino` with its `casino` folder, copy its
+Get `blockbet-casino-map-v3.zip`. Stop Minecraft, replace `/opt/mc/casino` with its `casino` folder, copy its
 `plugins/BlockBet/stations.yml` into `/opt/mc/plugins/BlockBet/`, `chown -R blockbet:blockbet` both, start.
 The screens' maps live inside the world (`casino/data/minecraft/maps`) and their ids are in `stations.yml`, so
 copy both together. `server.properties` needs `level-name=casino` and the void flat generator settings.

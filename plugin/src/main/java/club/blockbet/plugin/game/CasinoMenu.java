@@ -17,9 +17,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
 
-/** /casino: the lobby. Seven games in the middle, everything else along the bottom. */
+/** /casino: the lobby. Ten games in the middle, everything else along the bottom. */
 public final class CasinoMenu extends Menu {
-    private static final int HEAD = 4, COINFLIP = 20, CRASH = 21, MINES = 22, ROULETTE = 23, JACKPOT = 24, PLINKO = 30, BLACKJACK = 32,
+    private static final int HEAD = 4, COINFLIP = 20, CRASH = 21, MINES = 22, ROULETTE = 23, JACKPOT = 24, PLINKO = 29, BLACKJACK = 30, DICE = 31, LIMBO = 32, SLOTS = 33,
             BOARDS = 38, REWARDS = 39, DEPOSIT = 40, SETTINGS = 41, FAIR = 42;
     private final BlockBet plugin;
 
@@ -35,6 +35,9 @@ public final class CasinoMenu extends Menu {
         inv.setItem(JACKPOT, game(Material.CHEST, "Jackpot", "Throw coins in, one player loots the chest."));
         inv.setItem(PLINKO, game(Material.SNOWBALL, "Plinko", "Drop the ball, land on a multiplier."));
         inv.setItem(BLACKJACK, game(Material.PAPER, "Blackjack", "Beat the dealer to 21. Blackjack pays 6:5."));
+        inv.setItem(DICE, game(Material.TARGET, "Dice", "Roll under or over your target."));
+        inv.setItem(LIMBO, game(Material.FIREWORK_STAR, "Limbo", "Pick a multiplier, hope it flies past."));
+        inv.setItem(SLOTS, game(Material.DIAMOND_BLOCK, "Slots", "Three ores in a row. Diamonds pay 500x."));
         inv.setItem(HEAD, Items.head(p, Theme.TEXT.text(p, p.getName()).decoration(TextDecoration.BOLD, true),
                 List.of(Theme.MUTED.text(p, "Balance: loading..."))));
         inv.setItem(BOARDS, button(Material.DIAMOND, Theme.ACCENT, "Leaderboards", "High scores and your ranks"));
@@ -70,6 +73,9 @@ public final class CasinoMenu extends Menu {
             case JACKPOT -> new JackpotMenu(plugin, viewer);
             case PLINKO -> new PlinkoMenu(plugin, viewer);
             case BLACKJACK -> new BlackjackMenu(plugin, viewer);
+            case DICE -> new DiceMenu(plugin, viewer);
+            case LIMBO -> new LimboMenu(plugin, viewer);
+            case SLOTS -> new SlotsMenu(plugin, viewer);
             case BOARDS -> new LeaderboardMenu(plugin, viewer, "winners", "all", 0);
             case REWARDS -> new RewardsMenu(plugin, viewer);
             case SETTINGS -> new SettingsMenu(plugin, viewer);

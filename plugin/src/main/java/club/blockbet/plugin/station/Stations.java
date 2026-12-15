@@ -37,7 +37,7 @@ import org.bukkit.inventory.EquipmentSlot;
 
 /** All physical stations: saved in stations.yml, protected from griefing, ticked while players are near. */
 public final class Stations implements Listener {
-    public static final List<String> TYPES = List.of("coinflip", "roulette", "crash", "mines", "jackpot", "plinko", "blackjack", "leaderboard");
+    public static final List<String> TYPES = List.of("coinflip", "roulette", "crash", "mines", "jackpot", "plinko", "blackjack", "leaderboard", "slots", "dice", "limbo");
     private final BlockBet plugin;
     private final File file;
     private final Map<String, Station> byId = new LinkedHashMap<>();
@@ -64,6 +64,9 @@ public final class Stations implements Listener {
             case "plinko" -> new PlinkoBoard(plugin, id, origin, facing);
             case "blackjack" -> new BlackjackTable(plugin, id, origin, facing);
             case "leaderboard" -> new LeaderboardWall(plugin, id, origin, facing);
+            case "slots" -> new SlotMachine(plugin, id, origin, facing);
+            case "dice" -> new DiceStation(plugin, id, origin, facing);
+            case "limbo" -> new LimboStation(plugin, id, origin, facing);
             default -> throw new IllegalArgumentException("unknown station type " + type);
         };
     }

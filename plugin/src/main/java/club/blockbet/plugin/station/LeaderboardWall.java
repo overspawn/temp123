@@ -22,6 +22,7 @@ import org.bukkit.entity.Player;
  */
 public final class LeaderboardWall extends Station {
     private static final String[][] PAGES = {
+            {"race", "week", "WAGER RACE", "weekly prizes"},
             {"wagered", "week", "TOP WAGERED", "this week"},
             {"winners", "week", "BIGGEST WINNERS", "this week"},
             {"wins", "all", "BIGGEST WINS", "all time"},
@@ -51,6 +52,7 @@ public final class LeaderboardWall extends Station {
     @Override public Location center() { return loc(0, 1, -1); }
 
     @Override public void click(Player p, Block b, boolean left) {
+        if (PAGES[page][0].equals("race")) { p.performCommand("race"); return; }
         new LeaderboardMenu(plugin, p, PAGES[page][0], PAGES[page][1], 0).open();
     }
 
@@ -59,9 +61,10 @@ public final class LeaderboardWall extends Station {
         if (pageSince == 0) pageSince = now;
         if (now - pageSince > PAGE_MS) { page = (page + 1) % PAGES.length; pageSince = now; lastDraw = 0; }
         String[] pg = PAGES[page];
-        poll(now, 15_000 / PAGES.length, "/leaderboard", r -> data.put(r.get("board").getAsString() + ":" + r.get("period").getAsString(), r),
-                "board", PAGES[(int) ((now / (15_000 / PAGES.length)) % PAGES.length)][0],
-                "period", PAGES[(int) ((now / (15_000 / PAGES.length)) % PAGES.length)][1]);
+        String[] want = PAGES[(int) ((now / (15_000 / PAGES.length)) % PAGES.length)];
+        if (want[0].equals("race")) poll(now, 15_000 / PAGES.length, "/race", r -> data.put("race:week", r));
+        else poll(now, 15_000 / PAGES.length, "/leaderboard", r -> data.put(r.get("board").getAsString() + ":" + r.get("period").getAsString(), r),
+                "board", want[0], "period", want[1]);
         if (now - lastDraw > 1000) draw(now, pg);
     }
 
@@ -75,6 +78,7 @@ public final class LeaderboardWall extends Station {
         // page dots
         for (int i = 0; i < PAGES.length; i++) s.fill(560 + i * 16, 22, 8, 8, i == page ? Screen.GOLD : Screen.GRID);
         JsonObject d = data.get(pg[0] + ":" + pg[1]);
+        if (d != null && pg[0].equals("race")) { drawRace(d); return; }
         if (d == null) { s.textCentered("loading...", 320, 180, 2, Screen.MUTED); s.show(); return; }
         boolean mult = d.get("multiplier").getAsBoolean();
         int y = 62, n = 0;
@@ -94,6 +98,32 @@ public final class LeaderboardWall extends Station {
         }
         if (n == 0) s.textCentered("No bets yet. Be the first!", 320, 180, 2, Screen.MUTED);
         s.text("Click for every leaderboard", 16, 370, 1, Screen.MUTED);
+        s.show();
+    }
+
+    private void drawRace(JsonObject d) {
+        Screen s = screen;
+        String pool = "pool " + Fmt.coins(d.get("pool").getAsLong());
+        s.text(pool, 620 - Screen.textWidth(pool, 2), 34, 2, Screen.GREEN);
+        long ends = d.get("endsInMs").getAsLong();
+        s.text("ends in " + (ends / 86_400_000) + "d " + (ends / 3_600_000 % 24) + "h", 16, 36, 1, Screen.MUTED);
+        int y = 62, n = 0;
+        byte[] medal = {Screen.GOLD, Screen.WHITE, Screen.ORANGE};
+        for (var e : d.getAsJsonArray("top")) {
+            JsonObject r = e.getAsJsonObject();
+            int rank = r.get("rank").getAsInt();
+            if (n % 2 == 0) s.fill(10, y - 4, 620, 27, Screen.NAVY);
+            s.text("#" + rank, 22, y + 2, 2, rank <= 3 ? medal[rank - 1] : Screen.MUTED);
+            String name = r.get("hidden").getAsBoolean() ? "hidden" : r.get("name").getAsString();
+            s.text(name, 90, y + 2, 2, Screen.WHITE);
+            String w = Fmt.compact(r.get("wagered").getAsLong());
+            s.text(w, 400 - Screen.textWidth(w, 1), y + 6, 1, Screen.MUTED);
+            String prize = "+" + Fmt.coins(r.get("prize").getAsLong());
+            s.text(prize, 620 - Screen.textWidth(prize, 2), y + 2, 2, Screen.GOLD);
+            y += 29; n++;
+        }
+        if (n == 0) s.textCentered("No paid bets yet this week. Be first!", 320, 180, 2, Screen.MUTED);
+        s.text("Top 10 share 0.5% of the week's bets  -  /race", 16, 370, 1, Screen.MUTED);
         s.show();
     }
 

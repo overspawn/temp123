@@ -39,6 +39,18 @@ commands:
   blackjack:
     description: Play blackjack against the house
     aliases: [bj, 21]
+  dice:
+    description: Roll under or over a target
+  limbo:
+    description: Pick a target multiplier
+  slots:
+    description: Spin the ore slot machine
+  race:
+    description: The weekly wager race
+  ref:
+    description: Your referral code and earnings
+    usage: /ref [code | claim]
+    aliases: [referral]
   tip:
     description: Tip another player some of your paid coins
     usage: /tip <player> <amount>

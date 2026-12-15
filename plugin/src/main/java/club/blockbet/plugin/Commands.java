@@ -41,6 +41,11 @@ public final class Commands implements CommandExecutor, TabCompleter {
             case "jackpot" -> gate(p, () -> new JackpotMenu(plugin, p).open());
             case "plinko" -> gate(p, () -> new PlinkoMenu(plugin, p).open());
             case "blackjack" -> gate(p, () -> new club.blockbet.plugin.game.BlackjackMenu(plugin, p).open());
+            case "dice" -> gate(p, () -> new club.blockbet.plugin.game.DiceMenu(plugin, p).open());
+            case "limbo" -> gate(p, () -> new club.blockbet.plugin.game.LimboMenu(plugin, p).open());
+            case "slots" -> gate(p, () -> new club.blockbet.plugin.game.SlotsMenu(plugin, p).open());
+            case "race" -> race(p);
+            case "ref" -> ref(p, args);
             case "leaderboard" -> {
                 if (args.length > 0) new RanksMenu(plugin, p, args[0], "all").open();
                 else new LeaderboardMenu(plugin, p, "winners", "all", 0).open();
@@ -66,6 +71,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
         return switch (cmd.getName().toLowerCase()) {
             case "selfexclude" -> List.of("confirm");
             case "tip" -> null; // online player names
+            case "ref" -> List.of("claim");
             case "fair" -> List.of("rotate");
             case "leaderboard" -> null; // online player names
             default -> List.of();
@@ -121,6 +127,54 @@ public final class Commands implements CommandExecutor, TabCompleter {
             Theme.send(p, line);
             long lock = r.has("tipLock") ? r.get("tipLock").getAsLong() : 0;
             if (lock > 0) Theme.send(p, Theme.MUTED.text(p, "Wager " + Fmt.coins(lock) + " more coins to unlock your rakeback for tipping."));
+        }, err -> Theme.send(p, Theme.LOSS.text(p, err)));
+    }
+
+    // ------------------------------------------------------------ wager race
+    private void race(Player p) {
+        plugin.api().then(plugin.api().get(p, "/race"), r -> {
+            long ends = r.get("endsInMs").getAsLong();
+            Theme.send(p, Theme.ACCENT.text(p, "Weekly wager race").decoration(TextDecoration.BOLD, true)
+                    .append(Theme.MUTED.text(p, "  ·  pool ")).append(Theme.GOLD.text(p, Fmt.coins(r.get("pool").getAsLong()) + " coins"))
+                    .append(Theme.MUTED.text(p, "  ·  ends in " + (ends / 86_400_000) + "d " + (ends / 3_600_000 % 24) + "h")));
+            Theme.send(p, Theme.MUTED.text(p, "0.5% of everyone's paid bets this week, shared by the top 10. Prizes are real coins (wager them once to unlock tipping)."));
+            int n = 0;
+            for (var e : r.getAsJsonArray("top")) {
+                var row = e.getAsJsonObject();
+                String name = row.get("hidden").getAsBoolean() ? "hidden" : row.get("name").getAsString();
+                Theme.send(p, Theme.TEXT.text(p, " #" + row.get("rank").getAsInt() + " " + name + "  ").append(Theme.MUTED.text(p, Fmt.coins(row.get("wagered").getAsLong()) + " wagered  "))
+                        .append(Theme.GOLD.text(p, "+" + Fmt.coins(row.get("prize").getAsLong()))));
+                n++;
+            }
+            if (n == 0) Theme.send(p, Theme.MUTED.text(p, " Nobody has wagered paid coins this week yet. Be first!"));
+            if (!r.get("me").isJsonNull()) {
+                var me = r.getAsJsonObject("me");
+                Theme.send(p, Theme.WIN.text(p, "You: #" + me.get("rank").getAsInt() + " with " + Fmt.coins(me.get("wagered").getAsLong()) + " wagered"));
+            }
+        }, err -> Theme.send(p, Theme.LOSS.text(p, err)));
+    }
+
+    // ------------------------------------------------------------ referrals (Stake-style)
+    private void ref(Player p, String[] args) {
+        if (args.length == 1 && args[0].equalsIgnoreCase("claim")) {
+            plugin.api().then(plugin.api().post(p, "/referral/claim", new JsonObject()), r -> Theme.send(p,
+                    Theme.WIN.text(p, "Claimed " + Fmt.coins(r.get("amount").getAsLong()) + " coins of referral earnings. Wager them once to unlock tipping.")),
+                    err -> Theme.send(p, Theme.LOSS.text(p, err)));
+            return;
+        }
+        if (args.length == 1) {
+            JsonObject b = new JsonObject(); b.addProperty("code", args[0]);
+            plugin.api().then(plugin.api().post(p, "/referral/set", b), r -> Theme.send(p, Theme.WIN.text(p, "Referral code saved: " + r.get("referrer").getAsString() + " referred you.")),
+                    err -> Theme.send(p, Theme.LOSS.text(p, err)));
+            return;
+        }
+        plugin.api().then(plugin.api().get(p, "/referral"), r -> {
+            Theme.send(p, Theme.ACCENT.text(p, "Referrals").decoration(TextDecoration.BOLD, true).append(Theme.MUTED.text(p, "  ·  your code is your name: ")).append(Theme.GOLD.text(p, r.get("code").getAsString())));
+            Theme.send(p, Theme.MUTED.text(p, "Players who join with your code earn you 10% of the house edge on everything they bet with paid coins."));
+            Theme.send(p, Theme.TEXT.text(p, "Referred " + r.get("referred").getAsInt() + " players  ·  earned " + Fmt.coins(r.get("earnedTotal").getAsLong()) + "  ·  ready to claim ")
+                    .append(Theme.GOLD.text(p, Fmt.coins(r.get("pending").getAsLong()))).append(Theme.MUTED.text(p, "  (/ref claim)")));
+            if (!r.get("referrer").isJsonNull()) Theme.send(p, Theme.MUTED.text(p, "You were referred by " + r.get("referrer").getAsString() + "."));
+            else if (r.get("canSetReferrer").getAsBoolean()) Theme.send(p, Theme.MUTED.text(p, "Got a code? /ref <code> (only before your first deposit)."));
         }, err -> Theme.send(p, Theme.LOSS.text(p, err)));
     }
 
