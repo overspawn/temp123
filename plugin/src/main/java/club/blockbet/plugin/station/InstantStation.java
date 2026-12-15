@@ -75,6 +75,14 @@ public abstract class InstantStation extends Station {
         }).open();
     }
 
+    /** A result made elsewhere (e.g. the keno picker menu) plays out on this screen. */
+    public void enqueue(Player pl, long wager, JsonObject r) {
+        Play q = new Play();
+        q.player = pl.getUniqueId(); q.name = pl.getName(); q.wager = wager; q.payout = r.get("payout").getAsLong(); q.r = r;
+        queue.add(q);
+        world.playSound(loc(0, 1, 1), Sound.BLOCK_NOTE_BLOCK_PLING, 0.5f, 1.5f);
+    }
+
     @Override public void tick(long now) {
         screen.ensure();
         if (current != null && now - current.start >= playMs() + 1500) current = null;

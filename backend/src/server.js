@@ -19,6 +19,7 @@ import { leaderboard, ranks } from './leaderboard.js';
 import { adminUser, adminStats, adminLocked, findUser } from './admin.js';
 import { tip } from './tips.js';
 import { dice, limbo, slots } from './games/instant.js';
+import { keno, TABLES as KENO_TABLES } from './games/keno.js';
 import { settleRace, raceView, setReferrer, claimReferral, referralView, rainDrop } from './social.js';
 import { startBackups } from './backup.js';
 
@@ -75,6 +76,9 @@ export const HANDLERS = {
   'POST /bet/dice': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'dice', b.wager, dice(b.target, b.side, b.wager)),
   'POST /bet/limbo': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'limbo', b.wager, limbo(b.target, b.wager)),
   'POST /bet/slots': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'slots', b.wager, slots(b.wager)),
+  'POST /bet/keno': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'keno', b.wager, keno(b.picks, b.risk, b.wager)),
+  'POST /table/keno': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'keno', b.wager, keno(b.picks, b.risk, b.wager)),
+  'GET /keno/tables': () => ({ tables: KENO_TABLES }),
   'POST /table/dice': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'dice', b.wager, dice(b.target, b.side, b.wager)),
   'POST /table/limbo': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'limbo', b.wager, limbo(b.target, b.wager)),
   'POST /table/slots': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'slots', b.wager, slots(b.wager)),

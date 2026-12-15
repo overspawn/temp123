@@ -45,6 +45,8 @@ commands:
     description: Pick a target multiplier
   slots:
     description: Spin the ore slot machine
+  keno:
+    description: Pick up to 10 numbers out of 40
   race:
     description: The weekly wager race
   ref:
