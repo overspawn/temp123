@@ -17,9 +17,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
 
-/** /casino: the lobby. Six games in the middle, everything else along the bottom. */
+/** /casino: the lobby. Seven games in the middle, everything else along the bottom. */
 public final class CasinoMenu extends Menu {
-    private static final int HEAD = 4, COINFLIP = 20, CRASH = 21, MINES = 22, ROULETTE = 23, JACKPOT = 24, PLINKO = 31,
+    private static final int HEAD = 4, COINFLIP = 20, CRASH = 21, MINES = 22, ROULETTE = 23, JACKPOT = 24, PLINKO = 30, BLACKJACK = 32,
             BOARDS = 38, REWARDS = 39, DEPOSIT = 40, SETTINGS = 41, FAIR = 42;
     private final BlockBet plugin;
 
@@ -34,6 +34,7 @@ public final class CasinoMenu extends Menu {
         inv.setItem(ROULETTE, game(Material.REDSTONE_BLOCK, "Roulette", "Redstone, coal or emerald."));
         inv.setItem(JACKPOT, game(Material.CHEST, "Jackpot", "Throw coins in, one player loots the chest."));
         inv.setItem(PLINKO, game(Material.SNOWBALL, "Plinko", "Drop the ball, land on a multiplier."));
+        inv.setItem(BLACKJACK, game(Material.PAPER, "Blackjack", "Beat the dealer to 21. Blackjack pays 6:5."));
         inv.setItem(HEAD, Items.head(p, Theme.TEXT.text(p, p.getName()).decoration(TextDecoration.BOLD, true),
                 List.of(Theme.MUTED.text(p, "Balance: loading..."))));
         inv.setItem(BOARDS, button(Material.DIAMOND, Theme.ACCENT, "Leaderboards", "High scores and your ranks"));
@@ -68,6 +69,7 @@ public final class CasinoMenu extends Menu {
             case ROULETTE -> new RouletteMenu(plugin, viewer);
             case JACKPOT -> new JackpotMenu(plugin, viewer);
             case PLINKO -> new PlinkoMenu(plugin, viewer);
+            case BLACKJACK -> new BlackjackMenu(plugin, viewer);
             case BOARDS -> new LeaderboardMenu(plugin, viewer, "winners", "all", 0);
             case REWARDS -> new RewardsMenu(plugin, viewer);
             case SETTINGS -> new SettingsMenu(plugin, viewer);

@@ -40,6 +40,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
             case "roulette" -> gate(p, () -> new RouletteMenu(plugin, p).open());
             case "jackpot" -> gate(p, () -> new JackpotMenu(plugin, p).open());
             case "plinko" -> gate(p, () -> new PlinkoMenu(plugin, p).open());
+            case "blackjack" -> gate(p, () -> new club.blockbet.plugin.game.BlackjackMenu(plugin, p).open());
             case "leaderboard" -> {
                 if (args.length > 0) new RanksMenu(plugin, p, args[0], "all").open();
                 else new LeaderboardMenu(plugin, p, "winners", "all", 0).open();

@@ -13,6 +13,7 @@ Paper 26.4 (Java 25). Players can join from 1.8.9 to 26.4 through ViaVersion + V
   - `/mines` mine stone; safe tiles show ores that get richer as the multiplier grows; mines are TNT. Unfinished rounds resume.
   - `/roulette` European wheel as redstone (red), coal (black) and emerald (green) blocks; the strip scrolls in wheel order.
   - `/jackpot` everyone throws coins into one loot chest; your chance = your share. Players in the round are told who won.
+  - `/blackjack` (`/bj`) against the house: 6 decks, blackjack pays 6:5, dealer hits soft 17, double on two cards, one split.
   - `/plinko` drop a ball through 16 rows of pegs into 17 bins; low / medium / high risk (edges pay up to 15.5x / 107x / 970x, 4% house edge).
   Every game settles on the backend first; animations only reveal the real result.
 - **Physical stations**: every game also has an in-world version that the plugin builds (see below).
@@ -47,6 +48,7 @@ one block between stations. Station blocks can't be broken, burned, blown up or 
 | Crash screen | A 5x3 screen made of map frames above a green launch pad. Click the pad to join (optional auto cash-out). One shared rocket: the curve and multiplier climb on the screen, with every player's bet beside it; click the pad again to cash out before it pops red. |
 | Mines wall | A 5x5 stone wall between quartz pillars. One player per board, others watch. Click the emerald to start, stone to mine it: safe tiles turn into diamond blocks with a `+GEM! Multiplier: a -> b` chat line; the gold block cashes out. When the round ends the whole wall shows diamonds and TNT for 5 s. Leave mid-round and the round waits for you at any mines board. A row of 10 boards (`/bbstation row mines 10`) lets 10 players play at once while others use `/mines`. |
 | Jackpot dais | A stepped gold dais with the loot chest, a beacon behind it and gilded pillars. Click it to throw coins in. Each dais has its own pot, separate from `/jackpot`. |
+| Blackjack table | Green felt with a 5x2 card screen. Click the emerald to sit down and deal; lime hits, red stands, gold doubles, diamond splits. One player per table, others watch the cards; a hand left unfinished waits at any blackjack table. |
 | Plinko board | A 5x4 screen made of map frames showing a 16-row board and the multipliers for all three risks. Click the green (low), yellow (medium) or red (high) pedestal; a gold ball bounces down the real path into its risk's row. Many balls can drop at once. |
 
 The roulette ring needs about 15x16 blocks of floor, so pick open space for it.
@@ -71,6 +73,7 @@ Approximate sizes (width x height x depth, depth measured away from you):
 | Crash screen | 7 x 6 x 3 | fits under a normal ceiling |
 | Jackpot dais | 7 x 5 x 7 | |
 | Plinko board | 7 x 7 x 3 | |
+| Blackjack table | 7 x 5 x 4 | |
 | Roulette ring | 15 x 2 x 16 | flat; players walk in through the gold gap on your side. A row of 3 is 47 wide |
 | Mines wall | 7 x 8 x 3 | a row of 10 is 79 wide |
 

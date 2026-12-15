@@ -36,6 +36,9 @@ commands:
     description: Name tag stat and privacy
   deposit:
     description: Get your personal ETH deposit address
+  blackjack:
+    description: Play blackjack against the house
+    aliases: [bj, 21]
   tip:
     description: Tip another player some of your paid coins
     usage: /tip <player> <amount>
