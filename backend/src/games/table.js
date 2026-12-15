@@ -71,6 +71,61 @@ function spinTableRoulette(db, r, now) {
   db.prepare("UPDATE table_rounds SET status = 'done', result = ?, done_ms = ? WHERE id = ?").run(String(n), now, r.id);
 }
 
+// ------------------------------------------------------------------ horses
+// Five horses race down the five lanes of a track. Each race has a favourite and a long shot:
+// win chances 32 / 25 / 19 / 14 / 10 %, shuffled across the lanes by the (public) round id so the odds
+// are known while betting. Payout = (1 - edge) / chance. When betting closes, the winner and the full
+// finishing order are drawn from the round's secret seed (revealed afterwards); the race then runs for
+// horsesRaceSec and pays out at the finish.
+export const HORSE_CHANCES = [0.32, 0.25, 0.19, 0.14, 0.10];
+export function horseOdds(roundId) {
+  const lanes = [0, 1, 2, 3, 4];
+  let x = (roundId * 2654435761) >>> 0;
+  for (let i = 4; i > 0; i--) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; const j = x % (i + 1); [lanes[i], lanes[j]] = [lanes[j], lanes[i]]; }
+  const chance = Array(5);
+  lanes.forEach((lane, rank) => { chance[lane] = HORSE_CHANCES[rank]; });
+  return chance.map((c) => ({ chance: c, multiplier: Math.floor((1 - config.edge.horses) / c * 100) / 100 }));
+}
+
+function horseResult(r) {
+  const odds = horseOdds(r.id);
+  let x = roll(r.server_seed, 'horses', r.id), winner = 4;
+  for (let i = 0; i < 5; i++) { if (x < odds[i].chance) { winner = i; break; } x -= odds[i].chance; }
+  const rest = [0, 1, 2, 3, 4].filter((i) => i !== winner);
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(roll(r.server_seed, 'horses-order', r.id, i) * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  return [winner, ...rest];
+}
+
+export function betTableHorses(db, userId, station, lane, wager, now = Date.now()) {
+  checkStation(station); checkWager(wager);
+  if (!Number.isInteger(lane) || lane < 0 || lane > 4) throw new Error('pick a horse, 1 to 5');
+  return tx(db, () => {
+    settleTables(db, now);
+    let r = live(db, station, 'horses');
+    if (r && r.status === 'running') throw new Error('this race is running; bet on the next one');
+    if (!r) r = newRound(db, 'horses', station, now);
+    if (!r.starts_ms) db.prepare('UPDATE table_rounds SET starts_ms = ? WHERE id = ?').run(now + T().horsesBetSec * 1000, r.id);
+    const promo = debit(db, user(db, userId), wager, 'table:horses:' + r.id);
+    db.prepare("INSERT INTO table_bets (round_id,user_id,wager,choice,status,created_ms,promo) VALUES (?,?,?,?, 'open', ?, ?)").run(r.id, userId, wager, String(lane), now, promo);
+    return { roundId: r.id, ...tableView(db, station, 'horses', userId, now) };
+  });
+}
+
+function advanceTableHorses(db, r, now) {
+  if (r.status === 'betting' && now >= r.starts_ms) {
+    db.prepare("UPDATE table_rounds SET status = 'running', result = ? WHERE id = ?").run(horseResult(r).join(','), r.id);
+    return;
+  }
+  if (r.status === 'running' && now >= r.starts_ms + T().horsesRaceSec * 1000) {
+    const order = r.result.split(',').map(Number), odds = horseOdds(r.id);
+    for (const b of betsOf(db, r.id)) {
+      const lane = Number(b.choice);
+      settleTableBet(db, r, b, lane === order[0] ? payoutAt(b.wager, odds[lane].multiplier) : 0, `horse ${order[0] + 1} won (${r.result})`);
+    }
+    db.prepare("UPDATE table_rounds SET status = 'done', done_ms = ? WHERE id = ?").run(now, r.id);
+  }
+}
+
 // ------------------------------------------------------------------ crash
 
 export function betTableCrash(db, userId, station, wager, auto = null, now = Date.now()) {
@@ -184,6 +239,7 @@ export function settleTables(db, now = Date.now()) {
     for (const r of db.prepare("SELECT * FROM table_rounds WHERE status IN ('betting','running') AND starts_ms IS NOT NULL").all()) {
       if (r.game === 'roulette' && now >= r.starts_ms) spinTableRoulette(db, r, now);
       else if (r.game === 'crash') advanceTableCrash(db, r, now);
+      else if (r.game === 'horses') advanceTableHorses(db, r, now);
       else if (r.game === 'coinflip' && now >= r.starts_ms) {
         for (const b of betsOf(db, r.id)) refundTableBet(db, r, b);
         db.prepare("UPDATE table_rounds SET status = 'refunded', done_ms = ? WHERE id = ?").run(now, r.id);
@@ -196,14 +252,18 @@ const who = (db, id) => { const u = user(db, id); return { uuid: u.mc_uuid, name
 
 export function tableView(db, station, game, viewerId = null, now = Date.now()) {
   checkStation(station);
-  if (!['roulette', 'crash', 'coinflip'].includes(game)) throw new Error('unknown table game');
+  if (!['roulette', 'crash', 'coinflip', 'horses'].includes(game)) throw new Error('unknown table game');
   const r = live(db, station, game);
   const bet = (b) => ({ ...who(db, b.user_id), wager: b.wager, choice: b.choice, auto: b.auto, cashout: b.cashout, payout: b.payout, status: b.status, mine: b.user_id === viewerId });
   let round = null;
   if (r) {
     round = { id: r.id, status: r.status, seedHash: hashSeed(r.server_seed), bets: betsOf(db, r.id).map(bet) };
     if (r.status === 'betting') round.closesInMs = r.starts_ms ? Math.max(0, r.starts_ms - now) : null;
-    if (r.status === 'running') { round.elapsedMs = now - r.starts_ms; round.multiplier = multiplierAt(now - r.starts_ms); round.growthPerSec = config.crash.growthPerSec; }
+    if (r.status === 'running' && game === 'crash') { round.elapsedMs = now - r.starts_ms; round.multiplier = multiplierAt(now - r.starts_ms); round.growthPerSec = config.crash.growthPerSec; }
+    if (game === 'horses') {
+      round.horses = horseOdds(r.id);
+      if (r.status === 'running') { round.elapsedMs = now - r.starts_ms; round.raceMs = T().horsesRaceSec * 1000; round.order = r.result.split(',').map(Number); }
+    }
   }
   const lastRow = db.prepare("SELECT * FROM table_rounds WHERE station = ? AND game = ? AND status = 'done' ORDER BY id DESC LIMIT 1").get(station, game);
   const last = !lastRow ? null : { id: lastRow.id, result: lastRow.result, seed: lastRow.server_seed, seedHash: hashSeed(lastRow.server_seed),

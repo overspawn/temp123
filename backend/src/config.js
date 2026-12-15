@@ -35,7 +35,7 @@ export const config = {
   maxPayout: num('MAX_PAYOUT', 10_000_000),
 
   // House edge per game. Roulette's edge comes from the single zero (1/37).
-  edge: { coinflip: 0.04, roulette: 1 / 37, crash: 0.04, mines: 0.04, jackpot: 0.04, plinko: 0.04, blackjack: 0.02, dice: 0.04, limbo: 0.04, slots: 0.04, keno: 0.04 },  // blackjack: 6:5, H17, rules-based
+  edge: { coinflip: 0.04, roulette: 1 / 37, crash: 0.04, mines: 0.04, jackpot: 0.04, plinko: 0.04, blackjack: 0.02, dice: 0.04, limbo: 0.04, slots: 0.04, keno: 0.04, horses: 0.04 },  // blackjack: 6:5, H17, rules-based
   houseEdge: 0.04, // kept for older code paths (coinflip)
 
   crash: { growthPerSec: 0.06, maxMultiplier: 1000 },
@@ -48,7 +48,8 @@ export const config = {
   rain: { amount: num('RAIN_AMOUNT', 1000), everyMs: num('RAIN_EVERY_MIN', 30) * 60_000, chatWindowMs: 10 * 60_000 },
   jackpot: { countdownSec: num('JACKPOT_COUNTDOWN', 30), refundAfterSec: num('JACKPOT_REFUND_AFTER', 300) },
   // Physical tables: betting window after the first bet, and how long an unanswered coinflip challenge waits.
-  tables: { rouletteBetSec: num('TABLE_ROULETTE_BET_SEC', 15), crashBetSec: num('TABLE_CRASH_BET_SEC', 10), coinflipExpireSec: num('TABLE_COINFLIP_EXPIRE_SEC', 300) },
+  tables: { rouletteBetSec: num('TABLE_ROULETTE_BET_SEC', 15), crashBetSec: num('TABLE_CRASH_BET_SEC', 10), coinflipExpireSec: num('TABLE_COINFLIP_EXPIRE_SEC', 300),
+    horsesBetSec: num('TABLE_HORSES_BET_SEC', 30), horsesRaceSec: num('TABLE_HORSES_RACE_SEC', 16) },
 
   // VIP tiers by total coins wagered. rakeback = share of the house edge returned on every bet.
   tiers: [

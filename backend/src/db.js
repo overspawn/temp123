@@ -110,7 +110,7 @@ export function openDb(path = ':memory:') {
     -- coinflip = player vs player challenge; roulette/crash = everyone nearby bets on the same round.
     CREATE TABLE IF NOT EXISTS table_rounds (
       id INTEGER PRIMARY KEY,
-      game TEXT NOT NULL CHECK (game IN ('roulette','crash','coinflip')),
+      game TEXT NOT NULL CHECK (game IN ('roulette','crash','coinflip','horses')),
       station TEXT NOT NULL,
       status TEXT NOT NULL CHECK (status IN ('betting','running','done','refunded')),
       server_seed TEXT NOT NULL,
@@ -234,6 +234,28 @@ function migrate(db) {
       DROP TABLE ledger;
       ALTER TABLE ledger_new RENAME TO ledger;
       COMMIT;`);
+  }
+  // Older table_rounds only allowed roulette/crash/coinflip. Rebuild with horses allowed
+  // (foreign keys off while swapping, since table_bets points at it).
+  const trSql = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'table_rounds'").get().sql;
+  if (!trSql.includes("'horses'")) {
+    db.exec('PRAGMA foreign_keys = OFF');
+    db.exec(`BEGIN;
+      CREATE TABLE table_rounds_new (
+        id INTEGER PRIMARY KEY,
+        game TEXT NOT NULL CHECK (game IN ('roulette','crash','coinflip','horses')),
+        station TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('betting','running','done','refunded')),
+        server_seed TEXT NOT NULL,
+        created_ms INTEGER NOT NULL,
+        starts_ms INTEGER,
+        result TEXT,
+        done_ms INTEGER);
+      INSERT INTO table_rounds_new SELECT id, game, station, status, server_seed, created_ms, starts_ms, result, done_ms FROM table_rounds;
+      DROP TABLE table_rounds;
+      ALTER TABLE table_rounds_new RENAME TO table_rounds;
+      COMMIT;`);
+    db.exec('PRAGMA foreign_keys = ON');
   }
   // The promo part of every open wager travels with it, so winnings stay promo in the same share.
   for (const t of ['rounds', 'table_bets', 'bets']) {

@@ -76,6 +76,7 @@ export const HANDLERS = {
   'POST /bet/dice': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'dice', b.wager, dice(b.target, b.side, b.wager)),
   'POST /bet/limbo': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'limbo', b.wager, limbo(b.target, b.wager)),
   'POST /bet/slots': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'slots', b.wager, slots(b.wager)),
+  'POST /table/horses': (db, u, b) => tableGame(db, u) && TB.betTableHorses(db, u.id, b.station, b.lane, b.wager),
   'POST /bet/keno': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'keno', b.wager, keno(b.picks, b.risk, b.wager)),
   'POST /table/keno': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'keno', b.wager, keno(b.picks, b.risk, b.wager)),
   'GET /keno/tables': () => ({ tables: KENO_TABLES }),

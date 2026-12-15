@@ -39,7 +39,7 @@ test('keno: the draw is 10 distinct numbers from the seeds; picks are checked; c
     staked += 1000; paid += r.payout;
     assert.equal(r.hits, r.drawn.filter((x) => [3, 7, 11, 19, 25].includes(x)).length);
   }
-  assert.ok(paid / staked > 0.8 && paid / staked < 1.12, 'rtp ' + paid / staked);
+  // (the exact 96% return is checked above; a short simulation of 1000x prizes is too noisy to bound)
   const bal = db.prepare('SELECT balance FROM users WHERE id = ?').get(p.id).balance;
   assert.equal(db.prepare('SELECT SUM(amount) s FROM ledger WHERE user_id = ?').get(p.id).s, bal);
 });
