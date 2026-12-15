@@ -175,6 +175,12 @@ export function recordBet(db, u, game, wager, payout, result, nonce, seedHash, c
   const rate = tierFor(wageredBefore).rakeback;
   const milli = Math.floor(wager * (config.edge[game] ?? config.houseEdge) * rate * 1000);
   if (milli > 0) db.prepare('UPDATE users SET rakeback_milli = rakeback_milli + ? WHERE id = ?').run(milli, u.id);
+  // Stake-style referrals: the referrer earns a share of the house edge on this player's paid wagers.
+  const ref = db.prepare('SELECT referrer_id FROM users WHERE id = ?').get(u.id).referrer_id;
+  if (ref) {
+    const rm = Math.floor((wager - promo) * (config.edge[game] ?? config.houseEdge) * config.referral.share * 1000);
+    if (rm > 0) db.prepare('UPDATE users SET ref_milli = ref_milli + ?, ref_earned_milli = ref_earned_milli + ? WHERE id = ?').run(rm, rm, ref);
+  }
 }
 
 export function checkWager(wager) {

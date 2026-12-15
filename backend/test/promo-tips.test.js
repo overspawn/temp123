@@ -172,8 +172,8 @@ test('promo coins can only be created by the root-only scripts, never through th
   const server = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
   assert.doesNotMatch(server, /promo\.js|grantPromo|grantTestCoins/);
   // credit() is the one helper that adds coins; only these functions may call it
-  const allowed = ['placeBet', 'settleRound', 'claimDaily', 'claimRakeback', 'settleTableBet', 'refundTableBet', 'settleJackpotRound', 'grantTestCoins', 'grantPromo'];
-  for (const f of ['ledger.js', 'games/table.js', 'games/jackpot.js', 'games/crash.js', 'games/mines.js', 'testcoins.js', 'promo.js', 'tips.js', 'server.js', 'admin.js']) {
+  const allowed = ['placeBet', 'settleRound', 'claimDaily', 'claimRakeback', 'settleTableBet', 'refundTableBet', 'settleJackpotRound', 'grantTestCoins', 'grantPromo', 'settleRace', 'claimReferral', 'rainDrop'];
+  for (const f of ['ledger.js', 'games/table.js', 'games/jackpot.js', 'games/crash.js', 'games/mines.js', 'testcoins.js', 'promo.js', 'tips.js', 'server.js', 'admin.js', 'social.js']) {
     const lines = readFileSync(new URL('../src/' + f, import.meta.url), 'utf8').split('\n');
     lines.forEach((line, i) => {
       if (!/\bcredit\(db/.test(line) || /function credit\(/.test(line)) return;

@@ -18,6 +18,8 @@ import * as TB from './games/table.js';
 import { leaderboard, ranks } from './leaderboard.js';
 import { adminUser, adminStats, adminLocked, findUser } from './admin.js';
 import { tip } from './tips.js';
+import { dice, limbo, slots } from './games/instant.js';
+import { settleRace, raceView, setReferrer, claimReferral, referralView, rainDrop } from './social.js';
 import { startBackups } from './backup.js';
 
 // Every route the API has. There is deliberately no withdraw, cash-out, sell or "set balance" route,
@@ -70,6 +72,17 @@ export const HANDLERS = {
   'POST /bet/coinflip': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'coinflip', b.wager, coinflip(b.side, b.wager)),
   'POST /bet/roulette': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'roulette', b.wager, roulette(b.color, b.wager)),
   'POST /bet/plinko': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager)),
+  'POST /bet/dice': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'dice', b.wager, dice(b.target, b.side, b.wager)),
+  'POST /bet/limbo': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'limbo', b.wager, limbo(b.target, b.wager)),
+  'POST /bet/slots': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'slots', b.wager, slots(b.wager)),
+  'POST /table/dice': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'dice', b.wager, dice(b.target, b.side, b.wager)),
+  'POST /table/limbo': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'limbo', b.wager, limbo(b.target, b.wager)),
+  'POST /table/slots': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'slots', b.wager, slots(b.wager)),
+  'GET /race': (db, u) => raceView(db, u.id),
+  'GET /referral': (db, u) => referralView(db, u),
+  'POST /referral/set': (db, u, b) => setReferrer(db, u.id, b.code),
+  'POST /referral/claim': (db, u) => claimReferral(db, u.id),
+  'POST /rain': (db, u, b) => rainDrop(db, b.uuids),
   'GET /plinko/tables': () => ({ rows: PLINKO_ROWS, tables: PLINKO_TABLES }),
   'POST /bet/crash/start': (db, u, b) => menuGame(db, u) && startCrash(db, u.id, b.wager, b.autoCashout ?? null),
   'GET /bet/crash/status': (db, u, b, q) => crashStatus(db, Number(q.get('roundId')), u.id),
@@ -151,6 +164,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   else console.warn('RPC_URL not set: deposit watcher disabled');
   if (config.pluginKey === 'dev-only-change-me') console.warn('PLUGIN_KEY is not set: using an insecure default');
   setInterval(() => { try { settleJackpot(db); sweepCrash(db); TB.settleTables(db); } catch (e) { console.error('games:', e.message); } }, 1000);
+  setInterval(() => { try { const r = settleRace(db); if (r) console.log('race paid:', JSON.stringify(r)); } catch (e) { console.error('race:', e.message); } }, 60_000);
   startBackups(db, config.backup);
   createApp(db).listen(config.port, config.host, () => console.log(`BlockBet API on ${config.host}:${config.port}`));
 }

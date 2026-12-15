@@ -161,6 +161,14 @@ export function openDb(path = ':memory:') {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- Weekly wager race: one row per paid-out week, one per prize.
+    CREATE TABLE IF NOT EXISTS race_weeks (week_start INTEGER PRIMARY KEY, pool INTEGER NOT NULL, settled_ms INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS race_payouts (
+      week_start INTEGER NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id), rank INTEGER NOT NULL,
+      wagered INTEGER NOT NULL, prize INTEGER NOT NULL, PRIMARY KEY (week_start, rank));
+    -- Chat rain drops (promo coins), at most one per interval.
+    CREATE TABLE IF NOT EXISTS rain_drops (id INTEGER PRIMARY KEY, created_ms INTEGER NOT NULL, players INTEGER NOT NULL, each_amount INTEGER NOT NULL);
+
     -- Player-to-player tips (paid coins only).
     CREATE TABLE IF NOT EXISTS tips (
       id INTEGER PRIMARY KEY,
@@ -195,6 +203,9 @@ function migrate(db) {
     // Paid coins that must be wagered before they can be tipped (claimed rakeback). Bets with paid
     // coins wear it down; it never makes coins promo, it only holds them back from /tip.
     ['tip_lock', 'INTEGER NOT NULL DEFAULT 0 CHECK (tip_lock >= 0)'],
+    // Stake-style referrals: who referred this player, and what this player has earned from referrals.
+    ['referrer_id', 'INTEGER REFERENCES users(id)'],
+    ['ref_milli', 'INTEGER NOT NULL DEFAULT 0'], ['ref_earned_milli', 'INTEGER NOT NULL DEFAULT 0'],
   ];
   for (const [col, type] of cols) if (!have.has(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
 
