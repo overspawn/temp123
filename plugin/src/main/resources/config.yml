@@ -28,10 +28,13 @@ admins: []
 world-access: {}
 
 # Shown in the 18+ popup. Changing the wording here does not force re-acceptance;
-# bump TERMS_VERSION in the backend for that.
+# bump TERMS_VERSION in the backend for that. Keep the returns line in step with the edges in backend/src/config.js.
 terms:
   - "BlockBet is for players aged 18 and over."
   - "Coins are bought with ETH and are for entertainment only."
   - "Coins have no cash value and can never be withdrawn, sold, traded, transferred or refunded."
+  - "Every game has a built-in house edge, so over time you get back less than you wager."
+  - "Returns: Coinflip, Crash, Mines and Plinko about 96%. Roulette 97.3%. The Jackpot winner gets 96% of the pot."
+  - "Results are random. No strategy or bet size beats the edge."
   - "Every result is provably fair. Use /fair to verify."
   - "Play responsibly. You can permanently lock your account at any time with /selfexclude."

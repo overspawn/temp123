@@ -65,6 +65,7 @@ No play or deposit limits. Players get a chat reminder every `reminder-minutes` 
 5. `RPC_URL` must be an **Alchemy** Ethereum mainnet URL (the transfers API is Alchemy-specific). The first check of an address looks back `LOOKBACK_BLOCKS` (default 50,000, about 7 days); set `WATCHER_START_BLOCK` to rescan from a specific block.
 
 ## Before launch (not optional)
+- **House edge is disclosed** in the terms popup (`terms:` in the plugin `config.yml`), with the real returns per game. If you change `config.edge` or the plinko tables, update that line and bump `TERMS_VERSION` so everyone re-accepts.
 - **Terms of service** stating coins have no cash value, are non-transferable and non-refundable, and are for entertainment only.
 - **18+ gate (self-attestation, no KYC).** The in-game popup calls `POST /attest` with `confirm18: true` and the current `termsVersion`. The server stores the time and version, logs it in `attestations`, and refuses bets until the user has accepted the current terms. Bumping `TERMS_VERSION` forces everyone to re-accept. Note this is a checkbox, not verification: it documents that players agreed but does not stop a minor from clicking it. Consider cheap add-ons: block accounts that report being under 18, and limit deposits for new accounts.
 - **Geoblocking** for restricted regions. Social-casino-style products have been sued in several US states (e.g. Washington).

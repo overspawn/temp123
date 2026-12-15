@@ -23,7 +23,7 @@ export const config = {
     minUsd: num('PRICE_MIN_USD', 100),
     maxUsd: num('PRICE_MAX_USD', 100_000),
   },
-  termsVersion: env.TERMS_VERSION ?? '2026-12-14',
+  termsVersion: env.TERMS_VERSION ?? '2026-12-15', // bumped: terms now state the house edge
 
   // Amounts below are in units (100 units = 1 coin = $1): 0.10 coins minimum bet, 1,000 coins maximum.
   minBet: num('MIN_BET', 10),
