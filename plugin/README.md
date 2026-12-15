@@ -74,6 +74,7 @@ Approximate sizes (width x height x depth, depth measured away from you):
 | Jackpot dais | 7 x 5 x 7 | |
 | Plinko board | 7 x 7 x 3 | |
 | Blackjack table | 7 x 5 x 4 | |
+| Leaderboard wall | 7 x 6 x 2 | not a game: a 5x3 screen cycling top wagered/winners (week) and biggest/luckiest wins; click for /leaderboard |
 | Roulette ring | 15 x 2 x 16 | flat; players walk in through the gold gap on your side. A row of 3 is 47 wide |
 | Mines wall | 7 x 8 x 3 | a row of 10 is 79 wide |
 
