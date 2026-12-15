@@ -26,6 +26,7 @@
 
 ## Scale and ops
 - Small test (under 50 players): one Paper server, SQLite, one host.
+- Automatic encrypted off-box backups of the database, `.env` and server folder; see docs/BACKUPS.md.
 - Two owners run it. Needs admin commands, audit logs and a way to review locked or flagged accounts and unmatched deposits.
 
 ## Build order

@@ -43,7 +43,7 @@ public final class BetMenu extends Menu {
         this.setting = setting;
         this.confirm = confirm;
         this.verb = verb;
-        this.wager = new WagerControl(plugin, p, WAGER).reopen(this::open);
+        this.wager = new WagerControl(plugin, p, WAGER).reopen(() -> { draw(); open(); });
         this.choice = preselect != null ? preselect : options.isEmpty() ? null : options.get(0).value();
         this.settingIdx = setting == null ? 0 : setting.start();
         optionSlots = switch (options.size()) { case 1 -> new int[]{4}; case 2 -> new int[]{3, 5}; case 3 -> new int[]{2, 4, 6}; default -> new int[0]; };

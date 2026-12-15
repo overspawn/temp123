@@ -51,6 +51,25 @@ one block between stations. Station blocks can't be broken, burned, blown up or 
 
 Builds are large (the roulette ring needs about 15x16 blocks of floor; plinko 19x14 and 7 deep), so pick open space.
 
+### Placing stations on a map
+
+Stand where players should stand, face north, south, east or west, and run the command. The build appears
+starting 2 blocks in front of you, centred on you, at your feet level (some builds also use the layer below
+your feet for floor). Stations need at least 1 empty block between them; the command refuses overlaps.
+Approximate sizes (width x height x depth, depth measured away from you):
+
+| Station | Size | Notes |
+|---|---|---|
+| Coinflip | 11 x 8 x 4 | |
+| Crash tower | 7 x 15 x 4 | the tallest build |
+| Jackpot dais | 7 x 5 x 7 | |
+| Plinko board | 19 x 14 x 7 | the widest build |
+| Roulette ring | 15 x 2 x 16 | flat; players walk in through the gold gap on your side. A row of 3 is 47 wide |
+| Mines wall | 7 x 8 x 3 | a row of 10 is 79 wide |
+
+Build the map first, then place stations on flat floor. `/bbstation rebuild <id>` repairs a station;
+`/bbstation remove <id>` then `place` moves one. Station blocks cannot be broken by players.
+
 Clicking a station opens a small chest menu (wager, side, settings) that works on every client version; the
 result then plays out in the world for everyone watching. Odds and payouts are exactly the menu games' ones.
 

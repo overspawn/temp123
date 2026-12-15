@@ -48,7 +48,7 @@ public final class PlinkoMenu extends Menu {
         super(p, 6, Theme.ACCENT.text(p, "Plinko").decoration(TextDecoration.BOLD, true)
                 .append(Theme.MUTED.text(p, "  ·  drop the ball").decoration(TextDecoration.BOLD, false)));
         this.plugin = plugin;
-        this.wager = new WagerControl(plugin, p, new int[]{46, 47, 48, 49, 50, 51, 52}).reopen(this::open);
+        this.wager = new WagerControl(plugin, p, new int[]{46, 47, 48, 49, 50, 51, 52}).reopen(() -> { drawControls(); drawBoard(-1, -1); open(); });
         inv.setItem(BACK, Items.of(Material.ARROW, Theme.TEXT.text(p, "Back"), List.of()));
         inv.setItem(DROP_POINT, Items.of(Material.HOPPER, Theme.GOLD.text(p, "▼"), List.of()));
         inv.setItem(INFO, Items.of(Material.BOOK, Theme.TEXT.text(p, "How it works"), List.of(

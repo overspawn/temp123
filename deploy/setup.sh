@@ -89,7 +89,11 @@ DEPOSIT_XPUB=$XPUB
 RPC_URL=$RPC_URL
 DB_PATH=$DATA/blockbet.db
 BACKUP_DIR=$DATA/backups
+ENV_PATH=$ENV_FILE
 WATCHER_START_BLOCK=$START_BLOCK
+# Encrypted off-box backups (docs/BACKUPS.md). Pick a long passphrase, keep it in a password manager, then uncomment:
+# BACKUP_PASSPHRASE=
+# BACKUP_UPLOAD_CMD=rclone copy "\$BACKUP_FILE" b2:blockbet-backups
 EOF
   umask 022
   ok "saved $ENV_FILE (only root can read it). Watching deposits from block $START_BLOCK."

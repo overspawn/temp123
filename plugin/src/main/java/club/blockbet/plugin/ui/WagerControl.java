@@ -29,7 +29,7 @@ public final class WagerControl {
         this.wager = clamp(plugin, Fmt.units(plugin.getConfig().getDouble("default-wager", 1)));
     }
 
-    /** What to run after the player typed an amount in chat (re-open the menu). */
+    /** What to run after the player typed an amount in chat: redraw the menu (the wager changed) and re-open it. */
     public WagerControl reopen(Runnable r) { this.reopen = r; return this; }
 
     public long wager() { return wager; }

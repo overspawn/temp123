@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, rmSync, readdirSync } from 'node:fs';
@@ -119,8 +122,7 @@ test('old databases are migrated (new columns, ledger allows bonus)', () => {
 });
 
 test('backups are written and old ones pruned', () => {
-  const dir = '/tmp/claude-0/s/482870701286/scratchpad/bk-test';
-  rmSync(dir, { recursive: true, force: true });
+  const dir = mkdtempSync(join(tmpdir(), 'bb-bk-test-'));
   const db = openDb();
   player(db, 'bk');
   const f = backupNow(db, dir, 2);

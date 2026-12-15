@@ -139,6 +139,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   else console.warn('RPC_URL not set: deposit watcher disabled');
   if (config.pluginKey === 'dev-only-change-me') console.warn('PLUGIN_KEY is not set: using an insecure default');
   setInterval(() => { try { settleJackpot(db); sweepCrash(db); TB.settleTables(db); } catch (e) { console.error('games:', e.message); } }, 1000);
-  startBackups(db);
+  startBackups(db, config.backup);
   createApp(db).listen(config.port, config.host, () => console.log(`BlockBet API on ${config.host}:${config.port}`));
 }

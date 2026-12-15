@@ -61,5 +61,17 @@ export const config = {
   watcherStartBlock: env.WATCHER_START_BLOCK ? Number(env.WATCHER_START_BLOCK) : null,
   confirmations: num('CONFIRMATIONS', 12),
 
-  backups: { dir: env.BACKUP_DIR ?? 'backups', everyHours: num('BACKUP_EVERY_HOURS', 6), keep: num('BACKUP_KEEP', 28) },
+  // Backups. With BACKUP_PASSPHRASE set: encrypted bundles (db + .env + extra folders) that
+  // BACKUP_UPLOAD_CMD copies off the machine (docs/BACKUPS.md). Without it: plain local db snapshots only.
+  backup: {
+    passphrase: env.BACKUP_PASSPHRASE ?? '',
+    outDir: env.BACKUP_DIR ?? 'backups',
+    everyMin: num('BACKUP_INTERVAL_MIN', 60),
+    keep: num('BACKUP_KEEP', 48),
+    // Shell command that copies "$BACKUP_FILE" off this machine, e.g. rclone copy "$BACKUP_FILE" b2:blockbet
+    uploadCmd: env.BACKUP_UPLOAD_CMD ?? '',
+    // Comma-separated extra folders to include, e.g. the Minecraft server folder.
+    extraPaths: (env.BACKUP_EXTRA_PATHS ?? '').split(',').map((x) => x.trim()).filter(Boolean),
+    envPath: env.ENV_PATH ?? '.env',
+  },
 };
