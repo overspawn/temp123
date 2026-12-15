@@ -12,6 +12,7 @@ import { roulette } from './games/roulette.js';
 import { plinko, TABLES as PLINKO_TABLES, ROWS as PLINKO_ROWS } from './games/plinko.js';
 import { startCrash, crashStatus, cashOutCrash, sweepCrash } from './games/crash.js';
 import { startMines, revealMine, cashOutMines, openMines } from './games/mines.js';
+import { startBlackjack, actBlackjack, openBlackjack } from './games/blackjack.js';
 import { joinJackpot, settleJackpot, jackpotView } from './games/jackpot.js';
 import * as TB from './games/table.js';
 import { leaderboard, ranks } from './leaderboard.js';
@@ -77,6 +78,9 @@ export const HANDLERS = {
   'POST /bet/mines/reveal': (db, u, b) => revealMine(db, b.roundId, u.id, b.tile),
   'POST /bet/mines/cashout': (db, u, b) => cashOutMines(db, b.roundId, u.id),
   'GET /bet/mines/open': (db, u) => ({ round: openMines(db, u.id) }),
+  'POST /bet/blackjack/start': (db, u, b) => menuGame(db, u) && startBlackjack(db, u.id, b.wager),
+  'POST /bet/blackjack/action': (db, u, b) => actBlackjack(db, b.roundId, u.id, b.action),
+  'GET /bet/blackjack/open': (db, u) => ({ round: openBlackjack(db, u.id) }),
   'GET /jackpot': (db) => { settleJackpot(db); return jackpotView(db); },
   'POST /jackpot/join': (db, u, b) => menuGame(db, u) && joinJackpot(db, u.id, b.wager),
 
@@ -91,6 +95,8 @@ export const HANDLERS = {
   'POST /table/coinflip/cancel': (db, u, b) => TB.cancelTableCoinflip(db, u.id, b.station),
   'POST /table/mines/start': (db, u, b) => tableGame(db, u) && startMines(db, u.id, b.wager, b.mines, true),
   'GET /table/mines/open': (db, u) => ({ round: openMines(db, u.id, true) }),
+  'POST /table/blackjack/start': (db, u, b) => tableGame(db, u) && startBlackjack(db, u.id, b.wager, true),
+  'GET /table/blackjack/open': (db, u) => ({ round: openBlackjack(db, u.id, true) }),
   'GET /table/jackpot': (db, u, b, q) => { settleJackpot(db); return jackpotView(db, Date.now(), station(q.get('station'))); },
   'POST /table/jackpot/join': (db, u, b) => tableGame(db, u) && joinJackpot(db, u.id, b.wager, Date.now(), station(b.station)),
 

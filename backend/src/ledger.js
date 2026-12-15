@@ -216,6 +216,16 @@ export function openRound(db, userId, game, wager, makeState) {
   });
 }
 
+// Raise the stake of an open round (blackjack double or split). The extra coins follow the same
+// promo-first rule, and the round's promo part grows with them.
+export function addToRound(db, r, extra, ref) {
+  const u = userById(db, r.user_id);
+  assertCanPlay(u);
+  const promo = takeWager(db, u, extra, ref);
+  db.prepare('UPDATE rounds SET wager = wager + ?, promo = promo + ? WHERE id = ?').run(extra, promo, r.id);
+  r.wager += extra; r.promo += promo;
+}
+
 export function getRound(db, roundId, userId = null) {
   const r = db.prepare('SELECT * FROM rounds WHERE id = ?').get(roundId);
   if (!r || (userId !== null && r.user_id !== userId)) throw new Error('round not found');
