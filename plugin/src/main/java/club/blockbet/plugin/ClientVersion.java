@@ -10,9 +10,9 @@ import org.bukkit.entity.Player;
  * through ViaVersion/ViaBackwards/ViaRewind, so every screen asks this before choosing
  * how to draw itself.
  */
-public record ClientVersion(boolean dialogs, boolean hexColors, boolean copyToClipboard, String name) {
+public record ClientVersion(boolean dialogs, boolean hexColors, boolean copyToClipboard, boolean textDisplays, String name) {
 
-    private static final ClientVersion MODERN = new ClientVersion(true, true, true, "native");
+    private static final ClientVersion MODERN = new ClientVersion(true, true, true, true, "native");
 
     public static ClientVersion of(Player player) {
         if (!Bukkit.getPluginManager().isPluginEnabled("ViaVersion")) return MODERN;
@@ -28,6 +28,7 @@ public record ClientVersion(boolean dialogs, boolean hexColors, boolean copyToCl
                     v.newerThanOrEqualTo(ProtocolVersion.v1_21_6),
                     v.newerThanOrEqualTo(ProtocolVersion.v1_16),
                     v.newerThanOrEqualTo(ProtocolVersion.v1_15),
+                    v.newerThanOrEqualTo(ProtocolVersion.v1_19_4),
                     v.getName());
         }
     }

@@ -1,13 +1,13 @@
 import { roll, payoutAt } from '../fair.js';
 
-// 8-row plinko: the ball bounces left or right at each row and lands in one of 9 bins.
-// Bin k (number of right bounces) has probability C(8,k)/256. Multipliers are fitted so the
-// return to player is just under 96% for every risk level (4% house edge).
-export const ROWS = 8;
+// 16-row plinko: the ball bounces left or right at each row and lands in one of 17 bins.
+// Bin k (number of right bounces) has probability C(16,k)/65536. Same shape as the common 16-row
+// tables, scaled so the return to player is just under 96% for every risk (4% house edge).
+export const ROWS = 16;
 export const TABLES = {
-  low: [5.43, 2.04, 1.07, 0.97, 0.48, 0.97, 1.07, 2.04, 5.43],
-  medium: [12.6, 2.9, 1.26, 0.68, 0.39, 0.68, 1.26, 2.9, 12.6],
-  high: [28.1, 3.88, 1.45, 0.29, 0.19, 0.29, 1.45, 3.88, 28.1],
+  low: [15.5, 8.73, 1.94, 1.36, 1.36, 1.16, 1.07, 0.97, 0.48, 0.97, 1.07, 1.16, 1.36, 1.36, 1.94, 8.73, 15.5],
+  medium: [107, 39.8, 9.7, 4.85, 2.91, 1.45, 0.97, 0.48, 0.29, 0.48, 0.97, 1.45, 2.91, 4.85, 9.7, 39.8, 107],
+  high: [970, 126, 25.2, 8.73, 3.88, 1.94, 0.19, 0.19, 0.19, 0.19, 0.19, 1.94, 3.88, 8.73, 25.2, 126, 970],
 };
 
 // Path is provably fair: bounce i is right if roll(seed, client, nonce, i + 1) >= 0.5.

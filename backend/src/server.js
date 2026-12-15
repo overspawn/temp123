@@ -9,7 +9,7 @@ import { startWatcher, makeRpc } from './watcher.js';
 import { makeChainlinkPrice, peekPrice } from './price.js';
 import { coinflip } from './games/coinflip.js';
 import { roulette } from './games/roulette.js';
-import { plinko, TABLES as PLINKO_TABLES } from './games/plinko.js';
+import { plinko, TABLES as PLINKO_TABLES, ROWS as PLINKO_ROWS } from './games/plinko.js';
 import { startCrash, crashStatus, cashOutCrash, sweepCrash } from './games/crash.js';
 import { startMines, revealMine, cashOutMines, openMines } from './games/mines.js';
 import { joinJackpot, settleJackpot, jackpotView } from './games/jackpot.js';
@@ -66,7 +66,7 @@ export const HANDLERS = {
   'POST /bet/coinflip': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'coinflip', b.wager, coinflip(b.side, b.wager)),
   'POST /bet/roulette': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'roulette', b.wager, roulette(b.color, b.wager)),
   'POST /bet/plinko': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager)),
-  'GET /plinko/tables': () => ({ rows: 8, tables: PLINKO_TABLES }),
+  'GET /plinko/tables': () => ({ rows: PLINKO_ROWS, tables: PLINKO_TABLES }),
   'POST /bet/crash/start': (db, u, b) => menuGame(db, u) && startCrash(db, u.id, b.wager, b.autoCashout ?? null),
   'GET /bet/crash/status': (db, u, b, q) => crashStatus(db, Number(q.get('roundId')), u.id),
   'POST /bet/crash/cashout': (db, u, b) => cashOutCrash(db, b.roundId, u.id),

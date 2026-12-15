@@ -35,6 +35,8 @@ public abstract class Station {
     public final BlockFace facing;
     private final Vector fwd, right;
     final Set<Long> footprint = new HashSet<>();
+    /** Map ids used by this station's screens, kept in stations.yml (-1 = not made yet). */
+    final java.util.List<Integer> mapIds = new java.util.ArrayList<>();
     private boolean placing;
     protected long lastPollMs;
     private boolean inflight;

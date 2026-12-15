@@ -13,7 +13,7 @@ Paper 26.4 (Java 25). Players can join from 1.8.9 to 26.4 through ViaVersion + V
   - `/mines` mine stone; safe tiles show ores that get richer as the multiplier grows; mines are TNT. Unfinished rounds resume.
   - `/roulette` European wheel as redstone (red), coal (black) and emerald (green) blocks; the strip scrolls in wheel order.
   - `/jackpot` everyone throws coins into one loot chest; your chance = your share. Players in the round are told who won.
-  - `/plinko` drop a ball through 8 rows of pegs into 9 bins; low / medium / high risk (edges pay up to 5.43x / 12.6x / 28.1x).
+  - `/plinko` drop a ball through 16 rows of pegs into 17 bins; low / medium / high risk (edges pay up to 15.5x / 107x / 970x, 4% house edge).
   Every game settles on the backend first; animations only reveal the real result.
 - **Physical stations**: every game also has an in-world version that the plugin builds (see below).
 - `/leaderboard` (`/lb`) High Scores: All Time / Last Month / Last Week / Last 24 Hours, six boards, podium, pages, your ranks, search by name (`/lb <name>`).
@@ -44,12 +44,19 @@ one block between stations. Station blocks can't be broken, burned, blown up or 
 |---|---|
 | Coinflip | A 3x3 coin in a quartz arch between a gold podium and an iron podium. Click a podium to open a challenge; someone else clicks to take the other side. The coin flips edge-on between faces. Player vs player. |
 | Roulette ring | 37 red, black and emerald pockets laid in a ring on the floor (15 blocks across), numbers floating above, players stand inside. Click any pocket to bet its colour (red/black 2x, green 36x). The first bet starts a 15 s window, then a glowing ball rolls around the pockets and slows to the result; one spin pays everyone at that ring. Several rings run their own rounds side by side. |
-| Crash tower | A 3-wide glass shaft with multiplier marks (1.5x to 10x). Click the launch pad to join (optional auto cash-out). One shared rocket climbs the shaft with a flame trail; click the pad again to cash out before it pops red. |
+| Crash screen | A 5x3 screen made of map frames above a green launch pad. Click the pad to join (optional auto cash-out). One shared rocket: the curve and multiplier climb on the screen, with every player's bet beside it; click the pad again to cash out before it pops red. |
 | Mines wall | A 5x5 stone wall between quartz pillars. One player per board, others watch. Click the emerald to start, stone to mine it: safe tiles turn into diamond blocks with a `+GEM! Multiplier: a -> b` chat line; the gold block cashes out. When the round ends the whole wall shows diamonds and TNT for 5 s. Leave mid-round and the round waits for you at any mines board. A row of 10 boards (`/bbstation row mines 10`) lets 10 players play at once while others use `/mines`. |
 | Jackpot dais | A stepped gold dais with the loot chest, a beacon behind it and gilded pillars. Click it to throw coins in. Each dais has its own pot, separate from `/jackpot`. |
-| Plinko board | A 19x14 peg wall. Click the low, medium or high risk pedestal; a gold ball drops from the hopper and bounces into a bin. Many balls can drop at once. |
+| Plinko board | A 5x4 screen made of map frames showing a 16-row board and the multipliers for all three risks. Click the green (low), yellow (medium) or red (high) pedestal; a gold ball bounces down the real path into its risk's row. Many balls can drop at once. |
 
-Builds are large (the roulette ring needs about 15x16 blocks of floor; plinko 19x14 and 7 deep), so pick open space.
+The roulette ring needs about 15x16 blocks of floor, so pick open space for it.
+
+Plinko and crash draw on **screens**: grids of item frames holding maps, which every client from 1.8 up shows.
+Frames are not saved with the world and are hung again whenever players are near; the maps are reused across
+restarts (their ids are kept in `stations.yml`). Changed parts of a screen are sent straight to players within
+32 blocks, so the ball and the curve move smoothly. Floating text (roulette numbers, mines and jackpot info)
+is one text display per hologram on 1.19.4+ clients and armor-stand lines on older ones; each player only sees
+the kind their client draws.
 
 ### Placing stations on a map
 
@@ -61,9 +68,9 @@ Approximate sizes (width x height x depth, depth measured away from you):
 | Station | Size | Notes |
 |---|---|---|
 | Coinflip | 11 x 8 x 4 | |
-| Crash tower | 7 x 15 x 4 | the tallest build |
+| Crash screen | 7 x 6 x 3 | fits under a normal ceiling |
 | Jackpot dais | 7 x 5 x 7 | |
-| Plinko board | 19 x 14 x 7 | the widest build |
+| Plinko board | 7 x 7 x 3 | |
 | Roulette ring | 15 x 2 x 16 | flat; players walk in through the gold gap on your side. A row of 3 is 47 wide |
 | Mines wall | 7 x 8 x 3 | a row of 10 is 79 wide |
 

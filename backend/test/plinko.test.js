@@ -16,11 +16,11 @@ function player(db, uuid, coins = 10_000_000) {
 }
 const C = (n, k) => { let r = 1; for (let i = 0; i < k; i++) r = r * (n - i) / (i + 1); return r; };
 
-test('plinko: every risk table returns just under 96%, symmetric, 9 bins', () => {
+test('plinko: every risk table returns just under 96%, symmetric, 17 bins (16 rows)', () => {
   for (const [risk, t] of Object.entries(TABLES)) {
-    assert.equal(t.length, 9);
+    assert.equal(t.length, 17);
     assert.deepEqual(t, [...t].reverse(), risk + ' symmetric');
-    const rtp = t.reduce((a, m, k) => a + m * C(8, k) / 256, 0);
+    const rtp = t.reduce((a, m, k) => a + m * C(16, k) / 65536, 0);
     assert.ok(rtp <= 0.96 && rtp > 0.955, `${risk} RTP ${rtp}`);
   }
 });
@@ -44,11 +44,11 @@ test('plinko: simulated RTP over many drops lands near 96%', () => {
   const db = openDb(':memory:');
   const u = player(db, 'p2', 100_000_000);
   let wag = 0, paid = 0;
-  const bins = Array(9).fill(0);
+  const bins = Array(17).fill(0);
   for (let i = 0; i < 6000; i++) { const r = L.placeBet(db, u.id, 'plinko', 1000, plinko('medium', 1000)); wag += 1000; paid += r.payout; bins[r.bin]++; }
   const rtp = paid / wag;
   assert.ok(rtp > 0.9 && rtp < 1.02, 'rtp ' + rtp);
-  assert.ok(bins[4] > bins[0] * 20, 'center bins far more common than edges');
+  assert.ok(bins[8] > 600 && bins[0] + bins[16] < 10, 'center bins far more common than edges');
 });
 
 test('payouts use exact integer math (0.29x of 100 is 29, not 28)', async () => {
@@ -57,6 +57,6 @@ test('payouts use exact integer math (0.29x of 100 is 29, not 28)', async () => 
   assert.equal(payoutAt(100, 1.15), 115);
   assert.equal(payoutAt(200, 1.15), 230);
   assert.equal(payoutAt(7, 1.5), 10);
-  for (let w = 10; w <= 5000; w += 7) for (const m of [0.19, 0.29, 1.07, 1.15, 2.9, 12.6, 28.1])
+  for (let w = 10; w <= 5000; w += 7) for (const m of [0.19, 0.29, 0.48, 1.07, 1.15, 1.36, 2.91, 8.73, 39.8, 970])
     assert.equal(payoutAt(w, m), Math.floor((w * Math.round(m * 100)) / 100));
 });

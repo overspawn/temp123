@@ -20,21 +20,27 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Plinko: 8 rows of pegs, 9 bins. The backend settles the drop first (provably fair path);
+ * Plinko: 16 rows of pegs, 17 bins. The backend settles the drop first (provably fair path);
  * the ball then bounces down the board along that exact path.
  *
  *   row 1   balance   risk      ▼ drop      DROP      last results
  *   rows 2-4  pegs, the ball bounces through
- *   row 5   [ 9 bins with multipliers ]
+ *   row 5   [ 17 bins in 9 slots: the outer bins share a slot in pairs, the middle bin has its own ]
  *   row 6   back  [ wager row ]  how it works
  */
 public final class PlinkoMenu extends Menu {
     public static final List<String> RISKS = List.of("low", "medium", "high");
     /** Same tables as the backend (backend/src/games/plinko.js); only used for labels. */
     public static final double[][] TABLES = {
-            {5.43, 2.04, 1.07, 0.97, 0.48, 0.97, 1.07, 2.04, 5.43},
-            {12.6, 2.9, 1.26, 0.68, 0.39, 0.68, 1.26, 2.9, 12.6},
-            {28.1, 3.88, 1.45, 0.29, 0.19, 0.29, 1.45, 3.88, 28.1}};
+            {15.5, 8.73, 1.94, 1.36, 1.36, 1.16, 1.07, 0.97, 0.48, 0.97, 1.07, 1.16, 1.36, 1.36, 1.94, 8.73, 15.5},
+            {107, 39.8, 9.7, 4.85, 2.91, 1.45, 0.97, 0.48, 0.29, 0.48, 0.97, 1.45, 2.91, 4.85, 9.7, 39.8, 107},
+            {970, 126, 25.2, 8.73, 3.88, 1.94, 0.19, 0.19, 0.19, 0.19, 0.19, 1.94, 3.88, 8.73, 25.2, 126, 970}};
+    public static final int ROWS = 16, BINS_N = 17;
+
+    /** Menu slot (0-8) that shows bin b: bins 0-7 pair up in slots 0-3, bin 8 is slot 4, bins 9-16 pair up in slots 5-8. */
+    public static int slotOf(int bin) { return bin < 8 ? bin / 2 : bin == 8 ? 4 : 5 + (bin - 9) / 2; }
+    /** Bins shown in menu slot c. */
+    static int[] binsOf(int c) { return c < 4 ? new int[]{2 * c, 2 * c + 1} : c == 4 ? new int[]{8} : new int[]{9 + 2 * (c - 5), 10 + 2 * (c - 5)}; }
     private static final int BALANCE = 0, RISK = 2, DROP_POINT = 4, DROP = 6, HISTORY = 8, BINS = 36, BACK = 45, INFO = 53;
 
     private final BlockBet plugin;
@@ -52,7 +58,7 @@ public final class PlinkoMenu extends Menu {
         inv.setItem(BACK, Items.of(Material.ARROW, Theme.TEXT.text(p, "Back"), List.of()));
         inv.setItem(DROP_POINT, Items.of(Material.HOPPER, Theme.GOLD.text(p, "▼"), List.of()));
         inv.setItem(INFO, Items.of(Material.BOOK, Theme.TEXT.text(p, "How it works"), List.of(
-                Theme.MUTED.text(p, "The ball bounces left or right 8 times."),
+                Theme.MUTED.text(p, "The ball bounces left or right 16 times."),
                 Theme.MUTED.text(p, "Edge bins are rare and pay big;"),
                 Theme.MUTED.text(p, "the middle is common and pays less."),
                 Theme.MUTED.text(p, "Higher risk = bigger edges, smaller middle."),
@@ -85,12 +91,21 @@ public final class PlinkoMenu extends Menu {
                     : (c + r) % 2 == 0 ? Items.of(Material.WHITE_STAINED_GLASS_PANE, Component.text(" "), List.of()) : Items.filler();
             inv.setItem(r * 9 + c, it);
         }
-        for (int b = 0; b < 9; b++) {
-            double m = TABLES[risk][b];
-            boolean hit = b == landed || (ballRow == 4 && b == ballCol);
-            ItemStack it = Items.of(binBlock(m), binTheme(m).text(viewer, fmtMult(m)).decoration(TextDecoration.BOLD, true),
-                    List.of(Theme.MUTED.text(viewer, "Pays " + Fmt.coins((long) Math.floor(wager.wager() * m)) + " on " + Fmt.coins(wager.wager()))));
-            inv.setItem(BINS + b, hit ? Items.glow(it) : it);
+        for (int c = 0; c < 9; c++) {
+            int[] bs = binsOf(c);
+            boolean hit = (landed >= 0 && slotOf(landed) == c) || (ballRow == 4 && c == ballCol);
+            // name: the landed bin's multiplier if it landed here, else every multiplier in this slot
+            String name; double colour;
+            if (landed >= 0 && slotOf(landed) == c) { name = fmtMult(TABLES[risk][landed]); colour = TABLES[risk][landed]; }
+            else {
+                StringBuilder sb = new StringBuilder(); colour = 0;
+                for (int b : bs) { if (sb.length() > 0) sb.append(" · "); sb.append(fmtMult(TABLES[risk][b])); colour = Math.max(colour, TABLES[risk][b]); }
+                name = sb.toString();
+            }
+            List<Component> lore = new ArrayList<>();
+            for (int b : bs) lore.add(Theme.MUTED.text(viewer, fmtMult(TABLES[risk][b]) + " pays " + Fmt.coins((long) Math.floor(wager.wager() * TABLES[risk][b])) + " on " + Fmt.coins(wager.wager())));
+            ItemStack it = Items.of(binBlock(colour), binTheme(colour).text(viewer, name).decoration(TextDecoration.BOLD, true), lore);
+            inv.setItem(BINS + c, hit ? Items.glow(it) : it);
         }
     }
 
@@ -125,19 +140,19 @@ public final class PlinkoMenu extends Menu {
                 err -> { dropping = false; drawControls(); Theme.send(viewer, Theme.LOSS.text(viewer, err)); });
     }
 
-    /** Menu column for the ball after k bounces with `rights` rights: x = 2*rights - k, column = 4 + x/2. */
-    static int column(int k, int rights) { return 4 + Math.floorDiv(2 * rights - k + (k % 2), 2); }
+    /** Menu column for the ball after k bounces with `rights` rights: x = 2*rights - k runs -16..16, squeezed into columns 0..8. */
+    static int column(int k, int rights) { return Math.max(0, Math.min(8, 4 + (int) Math.round((2 * rights - k) / 4.0))); }
 
     private void animate(int k, int rights, JsonObject r, long bet) {
         JsonArray path = r.getAsJsonArray("path");
-        if (k <= 8) {
+        if (k <= ROWS) {
             int nr = rights + path.get(k - 1).getAsInt();
-            int row = k == 8 ? 4 : Math.min(3, (k + 1) / 2); // bounces 1-2 row 1, 3-4 row 2, 5-7 row 3, 8 = bin
+            int row = k == ROWS ? 4 : Math.min(3, 1 + (k - 1) * 3 / ROWS); // bounces spread over rows 1-3, the last one lands in a bin
             if (isOpen()) {
-                drawBoard(row, k == 8 ? nr : column(k, nr));
-                viewer.playSound(viewer.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.4f, 0.9f + k * 0.08f);
+                drawBoard(row, k == ROWS ? slotOf(nr) : column(k, nr));
+                viewer.playSound(viewer.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.4f, 0.9f + k * 0.05f);
             }
-            Bukkit.getScheduler().runTaskLater(plugin, () -> animate(k + 1, nr, r, bet), 4L);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> animate(k + 1, nr, r, bet), 2L);
             return;
         }
         dropping = false;

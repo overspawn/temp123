@@ -46,6 +46,7 @@ public final class Stations implements Listener {
     public Stations(BlockBet plugin) {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "stations.yml");
+        Holo.init(plugin);
         load();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 2L);
     }
@@ -140,18 +141,21 @@ public final class Stations implements Listener {
             World w = Bukkit.getWorld(c.getString("world", ""));
             if (w == null) { plugin.getLogger().warning("Station " + id + ": world " + c.getString("world") + " is not loaded"); continue; }
             Station s = create(plugin, c.getString("type"), id, new Location(w, c.getInt("x"), c.getInt("y"), c.getInt("z")), BlockFace.valueOf(c.getString("facing")));
+            List<Integer> maps = c.getIntegerList("maps");
+            for (int i = 0; i < Math.min(maps.size(), s.mapIds.size()); i++) s.mapIds.set(i, maps.get(i));
             s.loadFootprint();
             byId.put(id, s);
         }
         plugin.getLogger().info("Loaded " + byId.size() + " physical station(s).");
     }
 
-    private void save() {
+    public void save() {
         YamlConfiguration y = new YamlConfiguration();
         for (Station s : byId.values()) {
             String k = "stations." + s.id + ".";
             y.set(k + "type", s.type); y.set(k + "world", s.world.getName());
             y.set(k + "x", s.ox); y.set(k + "y", s.oy); y.set(k + "z", s.oz); y.set(k + "facing", s.facing.name());
+            if (s.mapIds.stream().anyMatch(m -> m >= 0)) y.set(k + "maps", s.mapIds);
         }
         try { y.save(file); } catch (IOException e) { plugin.getLogger().severe("Could not save stations.yml: " + e.getMessage()); }
     }
@@ -202,9 +206,52 @@ public final class Stations implements Listener {
     @EventHandler(ignoreCancelled = true) public void onPistonOut(BlockPistonExtendEvent e) { if (e.getBlocks().stream().anyMatch(b -> at(b) != null)) e.setCancelled(true); }
     @EventHandler(ignoreCancelled = true) public void onPistonIn(BlockPistonRetractEvent e) { if (e.getBlocks().stream().anyMatch(b -> at(b) != null)) e.setCancelled(true); }
 
-    /** Holograms are never saved; clear any left behind by a crash. */
+    /** New players get the kind of floating text their client draws best. */
+    @EventHandler public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) Holo.showAll(p); }, 5L);
+    }
+
+    /** Holograms and screen frames are never saved; clear any left behind by a crash. */
     @EventHandler public void onChunk(ChunkLoadEvent e) {
         for (Entity en : e.getChunk().getEntities())
-            if (en instanceof ArmorStand a && a.getScoreboardTags().contains("blockbet-holo")) a.remove();
+            if (en.getScoreboardTags().contains("blockbet-holo") || en.getScoreboardTags().contains(Screen.TAG)) en.remove();
+    }
+
+    /** The station a screen frame belongs to, from its tag "blockbet-screen:<id>:<n>". */
+    private Station ofFrame(Entity en) {
+        for (String t : en.getScoreboardTags())
+            if (t.startsWith(Screen.TAG + ":")) return byId.get(t.substring(Screen.TAG.length() + 1, t.lastIndexOf(':')));
+        return null;
+    }
+
+    private void frameClick(Player p, Entity en, boolean left) {
+        Station s = ofFrame(en);
+        if (s == null) return;
+        long key = p.getUniqueId().getMostSignificantBits() ^ en.getEntityId();
+        long now = System.currentTimeMillis();
+        Long last = clickCooldown.get(key);
+        if (last != null && now - last < 250) return;
+        clickCooldown.put(key, now);
+        s.click(p, null, left);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onFrameInteract(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        if (!e.getRightClicked().getScoreboardTags().contains(Screen.TAG)) return;
+        e.setCancelled(true);
+        if (e.getHand() == EquipmentSlot.HAND) frameClick(e.getPlayer(), e.getRightClicked(), false);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onFrameHit(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (!e.getEntity().getScoreboardTags().contains(Screen.TAG)) return;
+        e.setCancelled(true);
+        if (e.getDamager() instanceof Player p) frameClick(p, e.getEntity(), true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onFrameBreak(org.bukkit.event.hanging.HangingBreakEvent e) {
+        if (e.getEntity().getScoreboardTags().contains(Screen.TAG)) e.setCancelled(true);
     }
 }
