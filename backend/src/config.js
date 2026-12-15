@@ -52,6 +52,17 @@ export const config = {
     { name: 'Diamond', minWagered: 250_000_000, rakeback: 0.15, daily: 25_000 },
   ],
   dailyCooldownMs: 24 * 60 * 60 * 1000,
+  // Daily reward and rakeback are free coins, so they are promo coins: house games only, never tipped.
+  bonusesArePromo: env.BONUSES_ARE_PROMO !== '0',
+  // Promo coins given by hand (scripts/promo.js): largest single grant, in units.
+  promo: { maxGrant: num('PROMO_MAX_GRANT', 1_000_000) },
+  // Tips between players: paid coins only. Amounts in units.
+  tips: {
+    enabled: env.TIPS_ENABLED !== '0',
+    min: num('TIP_MIN', 100),                              // 1 coin
+    dailyMax: num('TIP_DAILY_MAX', 100_000),               // 1,000 coins per sender per 24 h
+    minAccountAgeMs: num('TIP_MIN_ACCOUNT_AGE_H', 24) * 3_600_000,  // since accepting the terms
+  },
 
   depositXpub: env.DEPOSIT_XPUB ?? '',
   rpcUrl: env.RPC_URL ?? '',

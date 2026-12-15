@@ -16,11 +16,13 @@ import { joinJackpot, settleJackpot, jackpotView } from './games/jackpot.js';
 import * as TB from './games/table.js';
 import { leaderboard, ranks } from './leaderboard.js';
 import { adminUser, adminStats, adminLocked, findUser } from './admin.js';
+import { tip } from './tips.js';
 import { startBackups } from './backup.js';
 
-// Every route the API has. There is deliberately no withdraw, transfer, gift, sell or
-// "set balance" route, and every /admin route is read-only (GET).
-// test/no-withdrawal.test.js enforces both.
+// Every route the API has. There is deliberately no withdraw, cash-out, sell or "set balance" route,
+// no route can create coins, and every /admin route is read-only (GET). The one way coins move between
+// players is POST /tip: paid coins only, with limits (src/tips.js).
+// test/no-withdrawal.test.js enforces all of this.
 const fresh = (db, u) => db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
 
 export const HANDLERS = {
@@ -28,7 +30,7 @@ export const HANDLERS = {
     const s = L.stats(db, u.id), t = L.tierFor(s.wagered);
     const minCoins = config.minDepositUsd * config.unitsPerCoin;
     return {
-      balance: u.balance, unitsPerCoin: config.unitsPerCoin, termsVersion: config.termsVersion,
+      balance: u.balance, promo: u.promo_balance, paid: L.paidBalance(u), unitsPerCoin: config.unitsPerCoin, termsVersion: config.termsVersion,
       attested: !!u.age_verified && u.terms_version === config.termsVersion, locked: !!u.locked_at,
       ...s, tier: t.name, tierIndex: t.index, nextTier: t.next, rakebackRate: t.rakeback,
       rakeback: Math.floor(u.rakeback_milli / 1000), dailyAmount: t.daily,
@@ -38,7 +40,8 @@ export const HANDLERS = {
       settings: { showStat: u.show_stat, privateWallet: !!u.private_wallet, privateWagered: !!u.private_wagered, privateProfit: !!u.private_profit },
     };
   },
-  'GET /balance': (db, u) => ({ balance: u.balance }),
+  'GET /balance': (db, u) => ({ balance: u.balance, promo: u.promo_balance, paid: L.paidBalance(u) }),
+  'POST /tip': (db, u, b) => tip(db, u.id, b.to, b.amount),
   'GET /fair': (db, u) => ({ serverSeedHash: hashSeed(u.server_seed), clientSeed: u.client_seed, nonce: u.nonce }),
   'POST /fair/rotate': (db, u, b) => L.rotateSeed(db, u.id, b.clientSeed),
   'POST /attest': (db, u, b) => {

@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import { newSeed, hashSeed, roll, payoutAt } from '../fair.js';
-import { tx, assertCanPlay, checkWager, recordBet } from '../ledger.js';
+import { tx, assertCanPlay, checkWager, recordBet, takeWager, credit, promoShare } from '../ledger.js';
 import { colorOf, PAYOUT } from './roulette.js';
 import { crashPoint, multiplierAt, msToReach } from './crash.js';
 import { STATION_RE } from './jackpot.js';
@@ -18,11 +18,10 @@ const checkStation = (s) => { if (!STATION_RE.test(String(s))) throw new Error('
 const live = (db, station, game) => db.prepare(
   "SELECT * FROM table_rounds WHERE station = ? AND game = ? AND status IN ('betting','running') ORDER BY id DESC LIMIT 1").get(station, game);
 
-function debit(db, u, wager, ref) {
+// Take a table wager; returns its promo part. Coinflip is player vs player, so paid coins only.
+function debit(db, u, wager, ref, pvp = false) {
   assertCanPlay(u);
-  if (u.balance < wager) throw new Error('insufficient balance');
-  db.prepare('UPDATE users SET balance = balance - ? WHERE id = ?').run(wager, u.id);
-  db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'bet', ?, ?)").run(u.id, -wager, ref);
+  return takeWager(db, u, wager, ref, { pvp });
 }
 
 function newRound(db, game, station, now, status = 'betting') {
@@ -35,19 +34,15 @@ function newRound(db, game, station, now, status = 'betting') {
 function settleTableBet(db, round, bet, payout, result) {
   if (bet.status !== 'open') return;
   payout = Math.min(Math.max(0, Math.floor(payout)), config.maxPayout);
-  if (payout > 0) {
-    db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(payout, bet.user_id);
-    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'win', ?, ?)").run(bet.user_id, payout, `table:${round.game}:${round.id}`);
-  }
+  credit(db, bet.user_id, payout, promoShare(payout, bet.wager, bet.promo), 'win', `table:${round.game}:${round.id}`);
   db.prepare("UPDATE table_bets SET status = 'settled', payout = ? WHERE id = ?").run(payout, bet.id);
-  recordBet(db, user(db, bet.user_id), round.game, bet.wager, payout, result, round.id, hashSeed(round.server_seed), 'table:' + round.station);
+  recordBet(db, user(db, bet.user_id), round.game, bet.wager, payout, result, round.id, hashSeed(round.server_seed), 'table:' + round.station, bet.promo);
 }
 
 // Give a bet back untouched (unanswered coinflip challenge). Not a bet: no stats, no rakeback.
 function refundTableBet(db, round, bet) {
   if (bet.status !== 'open') return;
-  db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(bet.wager, bet.user_id);
-  db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'refund', ?, ?)").run(bet.user_id, bet.wager, `table:${round.game}:${round.id}`);
+  credit(db, bet.user_id, bet.wager, bet.promo, 'refund', `table:${round.game}:${round.id}`);
   db.prepare("UPDATE table_bets SET status = 'refunded', payout = 0 WHERE id = ?").run(bet.id);
 }
 
@@ -63,8 +58,8 @@ export function betTableRoulette(db, userId, station, color, wager, now = Date.n
     let r = live(db, station, 'roulette');
     if (!r) r = newRound(db, 'roulette', station, now);
     if (!r.starts_ms) { db.prepare('UPDATE table_rounds SET starts_ms = ? WHERE id = ?').run(now + T().rouletteBetSec * 1000, r.id); }
-    debit(db, user(db, userId), wager, 'table:roulette:' + r.id);
-    db.prepare("INSERT INTO table_bets (round_id,user_id,wager,choice,status,created_ms) VALUES (?,?,?,?, 'open', ?)").run(r.id, userId, wager, color, now);
+    const promo = debit(db, user(db, userId), wager, 'table:roulette:' + r.id);
+    db.prepare("INSERT INTO table_bets (round_id,user_id,wager,choice,status,created_ms,promo) VALUES (?,?,?,?, 'open', ?, ?)").run(r.id, userId, wager, color, now, promo);
     return { roundId: r.id, ...tableView(db, station, 'roulette', userId, now) };
   });
 }
@@ -89,9 +84,9 @@ export function betTableCrash(db, userId, station, wager, auto = null, now = Dat
     if (!r) r = newRound(db, 'crash', station, now);
     if (db.prepare("SELECT 1 FROM table_bets WHERE round_id = ? AND user_id = ?").get(r.id, userId)) throw new Error('you are already in this round');
     if (!r.starts_ms) db.prepare('UPDATE table_rounds SET starts_ms = ? WHERE id = ?').run(now + T().crashBetSec * 1000, r.id);
-    debit(db, user(db, userId), wager, 'table:crash:' + r.id);
-    db.prepare("INSERT INTO table_bets (round_id,user_id,wager,auto,status,created_ms) VALUES (?,?,?,?, 'open', ?)")
-      .run(r.id, userId, wager, auto ? Math.floor(auto * 100) / 100 : null, now);
+    const promo = debit(db, user(db, userId), wager, 'table:crash:' + r.id);
+    db.prepare("INSERT INTO table_bets (round_id,user_id,wager,auto,status,created_ms,promo) VALUES (?,?,?,?, 'open', ?, ?)")
+      .run(r.id, userId, wager, auto ? Math.floor(auto * 100) / 100 : null, now, promo);
     return { roundId: r.id, ...tableView(db, station, 'crash', userId, now) };
   });
 }
@@ -144,7 +139,7 @@ export function openTableCoinflip(db, userId, station, side, wager, now = Date.n
     if (live(db, station, 'coinflip')) throw new Error('this table already has a challenge waiting');
     const r = newRound(db, 'coinflip', station, now);
     db.prepare('UPDATE table_rounds SET starts_ms = ? WHERE id = ?').run(now + T().coinflipExpireSec * 1000, r.id);
-    debit(db, user(db, userId), wager, 'table:coinflip:' + r.id);
+    debit(db, user(db, userId), wager, 'table:coinflip:' + r.id, true);
     db.prepare("INSERT INTO table_bets (round_id,user_id,wager,choice,status,created_ms) VALUES (?,?,?,?, 'open', ?)").run(r.id, userId, wager, side, now);
     return { roundId: r.id, ...tableView(db, station, 'coinflip', userId, now) };
   });
@@ -159,7 +154,7 @@ export function joinTableCoinflip(db, userId, station, now = Date.now()) {
     const [first] = betsOf(db, r.id);
     if (first.user_id === userId) throw new Error("you can't take your own challenge");
     const side = first.choice === 'heads' ? 'tails' : 'heads';
-    debit(db, user(db, userId), first.wager, 'table:coinflip:' + r.id);
+    debit(db, user(db, userId), first.wager, 'table:coinflip:' + r.id, true);
     db.prepare("INSERT INTO table_bets (round_id,user_id,wager,choice,status,created_ms) VALUES (?,?,?,?, 'open', ?)").run(r.id, userId, first.wager, side, now);
     const result = roll(r.server_seed, 'coinflip', r.id) < 0.5 ? 'heads' : 'tails';
     const prize = Math.floor(first.wager * 2 * (1 - config.edge.coinflip));

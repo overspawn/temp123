@@ -36,6 +36,9 @@ commands:
     description: Name tag stat and privacy
   deposit:
     description: Get your personal ETH deposit address
+  tip:
+    description: Tip another player some of your paid coins
+    usage: /tip <player> <amount>
   balance:
     description: Show your coin balance
     aliases: [bal, coins]

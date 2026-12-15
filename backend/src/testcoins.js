@@ -1,6 +1,6 @@
 // Free coins for a TEST server. Not reachable from the API, the plugin or any command in game:
 // only scripts/testcoins.js calls grantTestCoins, run by hand on the server with TEST_SERVER=1.
-import { getOrCreateUser } from './ledger.js';
+import { getOrCreateUser, credit } from './ledger.js';
 
 export function grantTestCoins(db, cfg, mcUuid, name, units) {
   if (!cfg.testServer) throw new Error('not a test server: set TEST_SERVER=1 (never on the live server)');
@@ -8,8 +8,7 @@ export function grantTestCoins(db, cfg, mcUuid, name, units) {
   db.exec('BEGIN IMMEDIATE');
   try {
     const u = getOrCreateUser(db, mcUuid, name);
-    db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(units, u.id);
-    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'bonus', ?, 'TEST-GRANT')").run(u.id, units);
+    credit(db, u.id, units, units, 'bonus', 'TEST-GRANT');   // test coins are promo coins: house games only
     db.prepare('INSERT INTO test_grants (user_id, amount) VALUES (?, ?)').run(u.id, units);
     db.exec('COMMIT');
     return db.prepare('SELECT balance FROM users WHERE id = ?').get(u.id).balance;

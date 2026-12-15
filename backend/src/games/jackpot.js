@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import { newSeed, hashSeed, roll } from '../fair.js';
-import { tx, assertCanPlay, checkWager, recordBet } from '../ledger.js';
+import { tx, assertCanPlay, checkWager, recordBet, takeWager, credit, paidBalance } from '../ledger.js';
 
 // Shared pot. Each player's chance = their coins / pot. When a second player joins, a
 // countdown starts; the winner gets the pot minus the house cut. If nobody else joins
@@ -31,10 +31,9 @@ export function joinJackpot(db, userId, amount, now = Date.now(), station = 'men
     settleJackpot(db, now);
     const u = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
     assertCanPlay(u);
-    if (u.balance < amount) throw new Error('insufficient balance');
+    if (paidBalance(u) < amount) throw new Error(u.balance >= amount ? 'promo coins can only be played against the house: the jackpot needs paid coins' : 'insufficient balance');
     const r = current(db, now, station);
-    db.prepare('UPDATE users SET balance = balance - ? WHERE id = ?').run(amount, userId);
-    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'bet', ?, ?)").run(userId, -amount, 'jackpot:' + r.id);
+    takeWager(db, u, amount, 'jackpot:' + r.id, { pvp: true });   // player vs player: paid coins only
     db.prepare('INSERT INTO jackpot_entries (round_id,user_id,amount,created_ms) VALUES (?,?,?,?)').run(r.id, userId, amount, now);
     db.prepare('UPDATE jackpot_rounds SET pot = pot + ? WHERE id = ?').run(amount, r.id);
     if (!r.ends_ms && entriesOf(db, r.id).length >= 2)
@@ -60,8 +59,7 @@ function settleJackpotRound(db, roundId, now) {
       let ticket = Math.floor(x * r.pot), winner = entries[entries.length - 1];
       for (const e of entries) { if (ticket < e.amount) { winner = e; break; } ticket -= e.amount; }
       const payout = Math.floor(r.pot * (1 - config.edge.jackpot));
-      db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(payout, winner.user_id);
-      db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'win', ?, ?)").run(winner.user_id, payout, 'jackpot:' + r.id);
+      credit(db, winner.user_id, payout, 0, 'win', 'jackpot:' + r.id);
       db.prepare("UPDATE jackpot_rounds SET status='done', winner_user_id=?, payout=?, roll=?, drawn_ms=? WHERE id=?")
         .run(winner.user_id, payout, x, now, r.id);
       for (const e of entries) {
@@ -73,8 +71,7 @@ function settleJackpotRound(db, roundId, now) {
     }
     if (!r.ends_ms && entries.length === 1 && now - Math.min(...db.prepare('SELECT created_ms c FROM jackpot_entries WHERE round_id = ?').all(r.id).map((x) => x.c)) >= config.jackpot.refundAfterSec * 1000) {
       const e = entries[0];
-      db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(e.amount, e.user_id);
-      db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'refund', ?, ?)").run(e.user_id, e.amount, 'jackpot:' + r.id);
+      credit(db, e.user_id, e.amount, 0, 'refund', 'jackpot:' + r.id);
       db.prepare("UPDATE jackpot_rounds SET status='refunded', drawn_ms=? WHERE id=?").run(now, r.id);
       return { refunded: r.id };
     }

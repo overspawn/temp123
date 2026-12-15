@@ -50,6 +50,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
             case "rakeback" -> claim(p, "/rakeback/claim", "rakeback");
             case "deposit" -> deposit(p);
             case "balance" -> balance(p);
+            case "tip" -> tip(p, args);
             case "fair" -> { if (args.length > 0 && args[0].equalsIgnoreCase("rotate")) rotate(p, args.length > 1 ? args[1] : null); else fair(p); }
             case "terms" -> plugin.terms().reopen(p);
             case "selfexclude" -> selfExclude(p, args.length > 0 && args[0].equalsIgnoreCase("confirm"));
@@ -63,6 +64,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
         if (args.length != 1) return List.of();
         return switch (cmd.getName().toLowerCase()) {
             case "selfexclude" -> List.of("confirm");
+            case "tip" -> null; // online player names
             case "fair" -> List.of("rotate");
             case "leaderboard" -> null; // online player names
             default -> List.of();
@@ -111,9 +113,46 @@ public final class Commands implements CommandExecutor, TabCompleter {
     }
 
     private void balance(Player p) {
-        plugin.api().then(plugin.api().get(p, "/balance"),
-                r -> Theme.send(p, Theme.TEXT.text(p, "Balance: ").append(Theme.GOLD.text(p, Fmt.coins(r.get("balance").getAsLong()) + " coins"))),
-                err -> Theme.send(p, Theme.LOSS.text(p, err)));
+        plugin.api().then(plugin.api().get(p, "/balance"), r -> {
+            long promo = r.has("promo") ? r.get("promo").getAsLong() : 0;
+            Component line = Theme.TEXT.text(p, "Balance: ").append(Theme.GOLD.text(p, Fmt.coins(r.get("balance").getAsLong()) + " coins"));
+            if (promo > 0) line = line.append(Theme.MUTED.text(p, "  (" + Fmt.coins(promo) + " are promo coins: house games only, can't be tipped)"));
+            Theme.send(p, line);
+        }, err -> Theme.send(p, Theme.LOSS.text(p, err)));
+    }
+
+    // ------------------------------------------------------------ tips
+    private record PendingTip(String to, long units, long expires) {}
+    private final java.util.Map<java.util.UUID, PendingTip> pendingTips = new java.util.HashMap<>();
+
+    /** /tip <player> <amount> asks to confirm; /tip confirm sends it. Paid coins only (the backend checks every rule). */
+    private void tip(Player p, String[] args) {
+        if (args.length == 1 && args[0].equalsIgnoreCase("confirm")) {
+            PendingTip t = pendingTips.remove(p.getUniqueId());
+            if (t == null || t.expires() < System.currentTimeMillis()) { Theme.send(p, Theme.MUTED.text(p, "No tip to confirm. Use /tip <player> <amount>.")); return; }
+            JsonObject body = new JsonObject();
+            body.addProperty("to", t.to()); body.addProperty("amount", t.units());
+            plugin.api().then(plugin.api().post(p, "/tip", body), r -> {
+                String to = r.get("to").getAsString();
+                Theme.send(p, Theme.WIN.text(p, "You tipped " + to + " " + Fmt.coins(t.units()) + " coins."));
+                Player rcv = org.bukkit.Bukkit.getPlayerExact(to);
+                if (rcv != null) {
+                    Theme.send(rcv, Theme.WIN.text(rcv, p.getName() + " tipped you " + Fmt.coins(t.units()) + " coins!"));
+                    rcv.playSound(rcv.getLocation(), org.bukkit.Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.2f);
+                }
+                plugin.getLogger().info("Tip: " + p.getName() + " -> " + to + " " + Fmt.coins(t.units()));
+            }, err -> Theme.send(p, Theme.LOSS.text(p, err)));
+            return;
+        }
+        if (args.length != 2) { Theme.send(p, Theme.MUTED.text(p, "Usage: /tip <player> <amount>  (paid coins only)")); return; }
+        long units = Fmt.parseCoins(args[1]);
+        if (units <= 0) { Theme.send(p, Theme.LOSS.text(p, "Type an amount like 10 or 12.50 (2 decimals at most).")); return; }
+        if (args[0].equalsIgnoreCase(p.getName())) { Theme.send(p, Theme.LOSS.text(p, "You can't tip yourself.")); return; }
+        pendingTips.put(p.getUniqueId(), new PendingTip(args[0], units, System.currentTimeMillis() + 30_000));
+        Theme.send(p, Theme.TEXT.text(p, "Tip " + Fmt.coins(units) + " coins to " + args[0] + "? ")
+                .append(Theme.WIN.text(p, "[Confirm]").decoration(TextDecoration.BOLD, true)
+                        .clickEvent(ClickEvent.runCommand("/tip confirm"))
+                        .hoverEvent(HoverEvent.showText(Theme.MUTED.text(p, "Click, or type /tip confirm within 30 seconds")))));
     }
 
     private void claim(Player p, String path, String what) {

@@ -42,7 +42,8 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 if (a.length < 2) { s.sendMessage("/bbadmin user <name>"); return true; }
                 plugin.api().then(plugin.api().get(asUuid, asName, "/admin/user", "target", a[1]), u -> {
                     s.sendMessage("§b§lBlockBet admin §7» §f" + u.get("name").getAsString() + " §7(" + u.get("uuid").getAsString() + ")");
-                    s.sendMessage("§7 Balance §6" + Fmt.coins(u.get("balance").getAsLong()) + " §7· tier §f" + u.get("tier").getAsString()
+                    s.sendMessage("§7 Balance §6" + Fmt.coins(u.get("balance").getAsLong()) + " §7(paid §f" + Fmt.coins(u.get("paid").getAsLong())
+                            + " §7· promo §d" + Fmt.coins(u.get("promo").getAsLong()) + "§7) · tier §f" + u.get("tier").getAsString()
                             + " §7· rakeback pending §f" + Fmt.coins(u.get("rakebackPending").getAsLong()));
                     s.sendMessage("§7 Deposited §f" + Fmt.coins(u.get("deposited").getAsLong()) + " coins §7(" + eth(u.get("depositedWei")) + " ETH)");
                     s.sendMessage("§7 Wagered §f" + Fmt.coins(u.get("wagered").getAsLong()) + " §7· profit " + signed(u.get("profit").getAsLong())
@@ -50,6 +51,15 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                     s.sendMessage("§7 Terms accepted §f" + str(u.get("attestedAt")) + " §7· locked " + (u.get("locked").getAsBoolean()
                             ? "§cyes (" + str(u.get("lockReason")) + ", " + str(u.get("lockedAt")) + ")" : "§ano"));
                     s.sendMessage("§7 Deposit address §f" + str(u.get("depositAddress")));
+                    for (JsonElement e : u.getAsJsonArray("promoGrants")) {
+                        JsonObject g = e.getAsJsonObject();
+                        s.sendMessage("§8  " + g.get("created_at").getAsString() + " §dpromo +" + Fmt.coins(g.get("amount").getAsLong()) + " §7" + g.get("reason").getAsString());
+                    }
+                    for (JsonElement e : u.getAsJsonArray("recentTips")) {
+                        JsonObject t = e.getAsJsonObject();
+                        s.sendMessage("§8  " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new java.util.Date(t.get("created_ms").getAsLong()))
+                                + " §etip §f" + str(t.get("from_name")) + " §7→ §f" + str(t.get("to_name")) + " §6" + Fmt.coins(t.get("amount").getAsLong()));
+                    }
                     for (JsonElement e : u.getAsJsonArray("recentBets")) {
                         JsonObject b = e.getAsJsonObject();
                         s.sendMessage("§8  " + b.get("created_at").getAsString() + " §7" + b.get("game").getAsString() + " §f"
@@ -65,6 +75,8 @@ public final class AdminCommand implements CommandExecutor, TabCompleter {
                 s.sendMessage("§7 Wagered §f" + Fmt.coins(t.get("wagered").getAsLong()) + " §7· house profit " + signed(t.get("houseProfit").getAsLong()));
                 s.sendMessage("§7 Bonuses paid §f" + Fmt.coins(t.get("bonusesPaid").getAsLong()) + " §7· coins in wallets §f"
                         + Fmt.coins(t.get("coinsOutstanding").getAsLong()) + " §7· open rounds §f" + t.get("openRounds").getAsLong());
+                s.sendMessage("§7 Promo coins given §d" + Fmt.coins(t.get("promoGranted").getAsLong()) + " §7· promo in wallets §d"
+                        + Fmt.coins(t.get("promoOutstanding").getAsLong()) + " §7· tips last 24h §e" + Fmt.coins(t.get("tipsLast24h").getAsLong()));
             }, err -> s.sendMessage("§c" + err));
             case "locked" -> plugin.api().then(plugin.api().get(asUuid, asName, "/admin/locked"), t -> {
                 s.sendMessage("§b§lBlockBet admin §7» locked accounts");

@@ -28,10 +28,12 @@ export function openDb(path = ':memory:') {
     CREATE TABLE IF NOT EXISTS ledger (
       id INTEGER PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id),
-      kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund')),
+      kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund','tip')),
       amount INTEGER NOT NULL,
       ref TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      -- part of amount that is promo coins (not paid for with ETH); always 0 for deposits and tips
+      promo INTEGER NOT NULL DEFAULT 0
     );
 
     -- tx_hash UNIQUE makes crediting a deposit idempotent.
@@ -150,6 +152,25 @@ export function openDb(path = ':memory:') {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- Promo coins given for advertising, development, giveaways... (scripts/promo.js, root only).
+    CREATE TABLE IF NOT EXISTS promo_grants (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      amount INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Player-to-player tips (paid coins only).
+    CREATE TABLE IF NOT EXISTS tips (
+      id INTEGER PRIMARY KEY,
+      from_user INTEGER NOT NULL REFERENCES users(id),
+      to_user INTEGER NOT NULL REFERENCES users(id),
+      amount INTEGER NOT NULL CHECK (amount > 0),
+      created_ms INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS tips_from ON tips(from_user, created_ms);
+
     CREATE INDEX IF NOT EXISTS bets_user ON bets(user_id);
     CREATE INDEX IF NOT EXISTS bets_time ON bets(created_at);
     CREATE INDEX IF NOT EXISTS rounds_open ON rounds(status, game);
@@ -168,6 +189,9 @@ function migrate(db) {
     ['private_wallet', 'INTEGER NOT NULL DEFAULT 0'], ['private_wagered', 'INTEGER NOT NULL DEFAULT 0'],
     ['private_profit', 'INTEGER NOT NULL DEFAULT 0'],
     ['daily_claimed_ms', 'INTEGER'], ['rakeback_milli', 'INTEGER NOT NULL DEFAULT 0'],
+    // Part of balance that is promo coins: never paid for with ETH, only playable against the house,
+    // never tipped. Always 0 <= promo_balance <= balance.
+    ['promo_balance', 'INTEGER NOT NULL DEFAULT 0 CHECK (promo_balance >= 0)'],
   ];
   for (const [col, type] of cols) if (!have.has(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
 
@@ -179,20 +203,27 @@ function migrate(db) {
   const jp = new Set(db.prepare('PRAGMA table_info(jackpot_rounds)').all().map((c) => c.name));
   if (!jp.has('station')) db.exec("ALTER TABLE jackpot_rounds ADD COLUMN station TEXT NOT NULL DEFAULT 'menu'");
 
-  // Older ledgers only allowed deposit/bet/win. SQLite cannot change a CHECK, so rebuild.
+  // Older ledgers lack the tip kind and the promo column. SQLite cannot change a CHECK, so rebuild.
   const ledgerSql = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'ledger'").get().sql;
-  if (!ledgerSql.includes("'bonus'")) {
+  if (!ledgerSql.includes("'tip'")) {
+    const hasPromo = ledgerSql.includes('promo');
     db.exec(`BEGIN;
       CREATE TABLE ledger_new (
         id INTEGER PRIMARY KEY,
         user_id INTEGER NOT NULL REFERENCES users(id),
-        kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund')),
+        kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund','tip')),
         amount INTEGER NOT NULL,
         ref TEXT,
-        created_at TEXT NOT NULL DEFAULT (datetime('now')));
-      INSERT INTO ledger_new SELECT id, user_id, kind, amount, ref, created_at FROM ledger;
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        promo INTEGER NOT NULL DEFAULT 0);
+      INSERT INTO ledger_new SELECT id, user_id, kind, amount, ref, created_at, ${hasPromo ? 'promo' : '0'} FROM ledger;
       DROP TABLE ledger;
       ALTER TABLE ledger_new RENAME TO ledger;
       COMMIT;`);
+  }
+  // The promo part of every open wager travels with it, so winnings stay promo in the same share.
+  for (const t of ['rounds', 'table_bets', 'bets']) {
+    const c = new Set(db.prepare(`PRAGMA table_info(${t})`).all().map((x) => x.name));
+    if (!c.has('promo')) db.exec(`ALTER TABLE ${t} ADD COLUMN promo INTEGER NOT NULL DEFAULT 0`);
   }
 }

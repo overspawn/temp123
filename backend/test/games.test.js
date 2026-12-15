@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { openDb } from '../src/db.js';
 import { config } from '../src/config.js';
 import * as L from '../src/ledger.js';
-import { roll, hashSeed } from '../src/fair.js';
+import { roll, hashSeed, payoutAt } from '../src/fair.js';
 import { roulette, colorOf } from '../src/games/roulette.js';
 import { crashPoint, startCrash, crashStatus, cashOutCrash, msToReach, multiplierAt, sweepCrash } from '../src/games/crash.js';
 import { startMines, revealMine, cashOutMines, minesMultiplier, placeMines, openMines } from '../src/games/mines.js';
@@ -48,7 +48,7 @@ test('crash: distribution, cash-out before crash pays, after crash loses, auto c
     const at = t0 + msToReach(crash) / 2;
     const out = cashOutCrash(db, s.roundId, u.id, at);
     assert.equal(out.status, 'cashed');
-    assert.equal(out.payout, Math.floor(1000 * multiplierAt(at - t0)));
+    assert.equal(out.payout, payoutAt(1000, multiplierAt(at - t0)));   // exact integer payout, as the game does
     assert.ok(out.multiplier < crash);
     // cashing out again does nothing
     assert.equal(cashOutCrash(db, s.roundId, u.id, at + 99999).status, 'cashed');

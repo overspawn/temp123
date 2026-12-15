@@ -14,6 +14,37 @@ export const tx = (db, fn) => {
 
 const userById = (db, id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 
+// ---------- promo coins ----------
+// A player's balance can hold promo coins: given for advertising, development, giveaways, bonuses,
+// never paid for with ETH. They look like any other coin, but promo_balance tracks how many there are:
+//  - house games spend promo coins first, and the promo share of a wager comes back as promo
+//    in the same share of the payout (promo in, promo out: they never turn into paid coins);
+//  - player-vs-player games (coinflip tables, jackpot) and tips only take paid coins.
+// Every ledger row records its promo part, so SUM(ledger.promo) = promo_balance for every user.
+
+export const paidBalance = (u) => u.balance - u.promo_balance;
+export const promoShare = (payout, wager, promo) => (wager > 0 && promo > 0 ? Math.floor(payout * promo / wager) : 0);
+
+/** Take a wager. Returns the promo part of it. pvp: paid coins only. Call inside a transaction. */
+export function takeWager(db, u, wager, ref, { pvp = false } = {}) {
+  if (pvp ? paidBalance(u) < wager : u.balance < wager) {
+    if (pvp && u.balance >= wager) throw new Error('promo coins can only be played against the house: this game needs paid coins');
+    throw new Error('insufficient balance');
+  }
+  const promo = pvp ? 0 : Math.min(u.promo_balance, wager);
+  db.prepare('UPDATE users SET balance = balance - ?, promo_balance = promo_balance - ? WHERE id = ?').run(wager, promo, u.id);
+  db.prepare("INSERT INTO ledger (user_id,kind,amount,ref,promo) VALUES (?, 'bet', ?, ?, ?)").run(u.id, -wager, ref, -promo);
+  return promo;
+}
+
+/** Credit coins of which `promo` are promo coins. kind: win, refund or bonus. Call inside a transaction. */
+export function credit(db, userId, amount, promo, kind, ref) {
+  if (amount <= 0) return;
+  promo = Math.max(0, Math.min(promo, amount));
+  db.prepare('UPDATE users SET balance = balance + ?, promo_balance = promo_balance + ? WHERE id = ?').run(amount, promo, userId);
+  db.prepare('INSERT INTO ledger (user_id,kind,amount,ref,promo) VALUES (?,?,?,?,?)').run(userId, kind, amount, ref, promo);
+}
+
 export function getOrCreateUser(db, mcUuid, name = null) {
   let u = db.prepare('SELECT * FROM users WHERE mc_uuid = ?').get(mcUuid);
   if (!u) {
@@ -133,9 +164,9 @@ export function tierFor(wagered) {
 // ---------- recording bets ----------
 
 // Insert the bet row and accrue rakeback. Call inside a transaction after balances moved.
-export function recordBet(db, u, game, wager, payout, result, nonce, seedHash, clientSeed) {
-  db.prepare(`INSERT INTO bets (user_id,game,wager,payout,server_seed_hash,client_seed,nonce,result)
-              VALUES (?,?,?,?,?,?,?,?)`).run(u.id, game, wager, payout, seedHash, clientSeed, nonce, String(result));
+export function recordBet(db, u, game, wager, payout, result, nonce, seedHash, clientSeed, promo = 0) {
+  db.prepare(`INSERT INTO bets (user_id,game,wager,payout,server_seed_hash,client_seed,nonce,result,promo)
+              VALUES (?,?,?,?,?,?,?,?,?)`).run(u.id, game, wager, payout, seedHash, clientSeed, nonce, String(result), promo);
   const wageredBefore = db.prepare('SELECT COALESCE(SUM(wager),0) w FROM bets WHERE user_id = ?').get(u.id).w - wager;
   const rate = tierFor(wageredBefore).rakeback;
   const milli = Math.floor(wager * (config.edge[game] ?? config.houseEdge) * rate * 1000);
@@ -157,10 +188,10 @@ export function placeBet(db, userId, game, wager, play) {
     if (u.balance < wager) throw new Error('insufficient balance');
     const out = play(u);
     const payout = Math.min(out.payout, config.maxPayout);
-    db.prepare('UPDATE users SET balance = balance - ? + ?, nonce = nonce + 1 WHERE id = ?').run(wager, payout, userId);
-    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'bet', ?, ?)").run(userId, -wager, game);
-    if (payout > 0) db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'win', ?, ?)").run(userId, payout, game);
-    recordBet(db, u, game, wager, payout, out.result, u.nonce, hashSeed(u.server_seed), u.client_seed);
+    const promo = takeWager(db, u, wager, game);
+    db.prepare('UPDATE users SET nonce = nonce + 1 WHERE id = ?').run(userId);
+    credit(db, userId, payout, promoShare(payout, wager, promo), 'win', game);
+    recordBet(db, u, game, wager, payout, out.result, u.nonce, hashSeed(u.server_seed), u.client_seed, promo);
     return { ...out, balance: u.balance - wager + payout, wager, payout, nonce: u.nonce };
   });
 }
@@ -176,11 +207,11 @@ export function openRound(db, userId, game, wager, makeState) {
       throw new Error(`you already have a ${game} round in progress`);
     if (u.balance < wager) throw new Error('insufficient balance');
     const state = makeState(u);
-    db.prepare('UPDATE users SET balance = balance - ?, nonce = nonce + 1 WHERE id = ?').run(wager, userId);
-    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'bet', ?, ?)").run(userId, -wager, game);
-    const r = db.prepare(`INSERT INTO rounds (user_id,game,wager,state,status,created_ms,server_seed_hash,client_seed,nonce)
-                          VALUES (?,?,?,?, 'open', ?,?,?,?)`)
-      .run(userId, game, wager, JSON.stringify(state), Date.now(), hashSeed(u.server_seed), u.client_seed, u.nonce);
+    const promo = takeWager(db, u, wager, game);
+    db.prepare('UPDATE users SET nonce = nonce + 1 WHERE id = ?').run(userId);
+    const r = db.prepare(`INSERT INTO rounds (user_id,game,wager,state,status,created_ms,server_seed_hash,client_seed,nonce,promo)
+                          VALUES (?,?,?,?, 'open', ?,?,?,?,?)`)
+      .run(userId, game, wager, JSON.stringify(state), Date.now(), hashSeed(u.server_seed), u.client_seed, u.nonce, promo);
     return { roundId: Number(r.lastInsertRowid), balance: u.balance - wager, nonce: u.nonce };
   });
 }
@@ -202,12 +233,9 @@ export function settleRound(db, roundId, payout, result, finalState) {
     if (r.status !== 'open') return { already: true };
     payout = Math.min(Math.max(0, Math.floor(payout)), config.maxPayout);
     const u = userById(db, r.user_id);
-    if (payout > 0) {
-      db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(payout, u.id);
-      db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'win', ?, ?)").run(u.id, payout, r.game);
-    }
+    credit(db, u.id, payout, promoShare(payout, r.wager, r.promo), 'win', r.game);
     db.prepare("UPDATE rounds SET status = 'settled', state = ? WHERE id = ?").run(JSON.stringify(finalState ?? r.state), roundId);
-    recordBet(db, u, r.game, r.wager, payout, result, r.nonce, r.server_seed_hash, r.client_seed);
+    recordBet(db, u, r.game, r.wager, payout, result, r.nonce, r.server_seed_hash, r.client_seed, r.promo);
     return { payout, balance: u.balance + payout };
   });
 }
@@ -225,8 +253,8 @@ export function claimDaily(db, userId, now = Date.now()) {
     if (u.daily_claimed_ms && now - u.daily_claimed_ms < config.dailyCooldownMs)
       throw new Error('daily reward already claimed');
     const amount = tierFor(s.wagered).daily;
-    db.prepare('UPDATE users SET balance = balance + ?, daily_claimed_ms = ? WHERE id = ?').run(amount, now, userId);
-    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'bonus', ?, 'daily')").run(userId, amount);
+    db.prepare('UPDATE users SET daily_claimed_ms = ? WHERE id = ?').run(now, userId);
+    credit(db, userId, amount, config.bonusesArePromo ? amount : 0, 'bonus', 'daily');
     return { amount, balance: u.balance + amount };
   });
 }
@@ -237,8 +265,8 @@ export function claimRakeback(db, userId) {
     assertCanPlay(u);
     const coins = Math.floor(u.rakeback_milli / 1000);
     if (coins < 1) throw new Error('no rakeback to claim yet');
-    db.prepare('UPDATE users SET balance = balance + ?, rakeback_milli = rakeback_milli - ? WHERE id = ?').run(coins, coins * 1000, userId);
-    db.prepare("INSERT INTO ledger (user_id,kind,amount,ref) VALUES (?, 'bonus', ?, 'rakeback')").run(userId, coins);
+    db.prepare('UPDATE users SET rakeback_milli = rakeback_milli - ? WHERE id = ?').run(coins * 1000, userId);
+    credit(db, userId, coins, config.bonusesArePromo ? coins : 0, 'bonus', 'rakeback');
     return { amount: coins, balance: u.balance + coins };
   });
 }
