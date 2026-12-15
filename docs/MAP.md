@@ -2,95 +2,86 @@
 
 The casino map (the sandstone palace on an island, from the owners' `.schematic`) with every BlockBet station
 placed. Coordinates are for the map pasted with its corner at 0,0,0, which is how the delivered world is set up.
-If you paste the schematic somewhere else, add your offset to every coordinate below.
 
-## Layout
+## Layout (version 2)
 
-**Ground floor, central atrium** (floor at y 43, players stand at y 44)
-
-| Station | Where | Faces |
-|---|---|---|
-| roulette-1, -2, -3 | rings centred at x 307 / 291 / 275, z 182 | entrances open onto the north corridor (z 173) |
-| plinko-1 | x 275-293, z 192-198, in the tall open part of the atrium | front faces the south hall |
-| crash-1 | x 297-303, z 194-196, in the tall open part | front faces the south hall |
-
-The atrium's pillars and the central bar counter were removed to make room (x 268-315, z 174-202), and its floor
-was redone in polished andesite with a sandstone border and a smooth sandstone walkway (z 190-191). The invisible
-barrier layer at y 59 over the open part was kept: it is the "glass" floor people upstairs walk on.
-
-**Upper floor** (floor at y 58, players stand at y 59)
-
-| Station | Where |
+| Where | Stations |
 |---|---|
-| mines-1 to mines-5 | west corridor, boards on the west wall, z 207 / 199 / 191 / 183 / 175 |
-| mines-6 to mines-10 | east corridor, boards on the east wall, z 169 / 177 / 185 / 193 / 201 |
-| jackpot-1 | west corridor, north end (x 249-255, z 159-165) |
-| coinflip-1 | east corridor, south end (x 331-334, z 207-217) |
+| Atrium, ground floor (players stand at y 44) | roulette-1, -2, -3 (rings at x 307 / 291 / 275, z 174-190) and nothing else, so the view from the entrance is clear |
+| West wing (stand y 45) | plinko-1 (z 171), blackjack-1 (z 180), blackjack-2 (z 196), plinko-2 (z 205); screens face the hall |
+| East wing (stand y 45) | crash-1 (z 171), blackjack-3 (z 180), blackjack-4 (z 196), crash-2 (z 205) |
+| Corner rooms | coinflip-1 (NW), coinflip-2 (NE), coinflip-3 (SW), coinflip-4 (SE) |
+| Halls | blackjack-5 (north hall, by the stairs), blackjack-6 and blackjack-7 (south hall) |
+| Top room (floor y 60, stand y 61) | mines-1..5 along the north side, mines-6..10 along the south side, jackpot-1 at the west end |
+| Outside, by spawn | leaderboard-1 and leaderboard-2 on either side of the path |
 
-The ground-floor side wings were left as they are (the lobby).
+These replace the original builder's 20 non-working card tables (8 in the wings, 4 big ones in the corner rooms,
+6 in the halls, the checkered table and the wooden card table in the south hall). Only the tables, their chairs,
+cards and lamps were removed (757 blocks); walls, rugs, bar tables, pillars and decoration are untouched. Two
+small hall corners (near x 318, z 161 and z 215) had no room for a station and were left empty for decorating.
 
-**Getting upstairs.** The original map had no way from the ground floor to the upper floor, so a staircase was
-added in the north hall: 15 sandstone steps going east from x 272 to x 286 (z 164-166, y 44 up to y 58), with
-sandstone walls as a railing around the top opening (x 281-286). The top step comes out at x 287 on the upper floor.
+**Top room.** The room around the atrium opening was sealed in the original map. It now has four doorways
+(3 wide, two stair steps up from the corridor): north wall x 288-290 (where the staircase comes up), south wall
+x 288-290, west wall z 187-189, east wall z 187-189.
 
-**Spawn** is at 292 41 238, on the road in front of the entrance steps, facing the doors (`/setworldspawn 292 41 238 180 0`).
-Every station can be walked to from there.
+**Getting upstairs.** 15 sandstone steps in the north hall, going east from x 272 to x 286 (z 164-166).
+
+**Spawn** is at 292 41 238 on the path in front of the steps, facing the doors. The plugin sends players there
+when they join, and anyone who falls off the island goes back there. World rules saved in the world: no mobs,
+no mob griefing, clear weather, time fixed at 12500 (sunset), respawn radius 0, peaceful.
+
+Every station is reachable on foot from spawn (checked with a walk test over the whole building).
 
 ## Rebuilding it on another server
 
-Stand at each spot, facing the given way, and run the command (yaw: 0 south, 90 west, 180 north, -90 east):
+Stand at each spot with the given yaw (0 south, 90 west, 180 north, -90 east) and run the command:
 
 ```
-/tp @s 307.5 44 172.5 0 0      then  /bbstation row roulette 3
-/tp @s 284.5 44 200.5 180 0    then  /bbstation place plinko plinko-1
-/tp @s 300.5 44 199.5 180 0    then  /bbstation place crash crash-1
-/tp @s 254.5 59 207.5 90 0     then  /bbstation row mines 5
-/tp @s 329.5 59 169.5 -90 0    then  /bbstation row mines 5
-/tp @s 258.5 59 162.5 90 0     then  /bbstation place jackpot jackpot-1
-/tp @s 329.5 59 212.5 -90 0    then  /bbstation place coinflip coinflip-1
+/tp @s 257.5 45 171.5 90 0    then  /bbstation place plinko plinko-1
+/tp @s 257.5 45 205.5 90 0    then  /bbstation place plinko plinko-2
+/tp @s 326.5 45 171.5 -90 0    then  /bbstation place crash crash-1
+/tp @s 326.5 45 205.5 -90 0    then  /bbstation place crash crash-2
+/tp @s 258.5 45 180.5 90 0    then  /bbstation place blackjack blackjack-1
+/tp @s 258.5 45 196.5 90 0    then  /bbstation place blackjack blackjack-2
+/tp @s 326.5 45 180.5 -90 0    then  /bbstation place blackjack blackjack-3
+/tp @s 326.5 45 196.5 -90 0    then  /bbstation place blackjack blackjack-4
+/tp @s 254.5 45 166.5 180 0    then  /bbstation place coinflip coinflip-1
+/tp @s 329.5 45 166.5 180 0    then  /bbstation place coinflip coinflip-2
+/tp @s 254.5 45 210.5 0 0    then  /bbstation place coinflip coinflip-3
+/tp @s 329.5 45 210.5 0 0    then  /bbstation place coinflip coinflip-4
+/tp @s 272.5 44 168.5 90 0    then  /bbstation place blackjack blackjack-5
+/tp @s 272.5 44 202.5 0 0    then  /bbstation place blackjack blackjack-6
+/tp @s 283.5 44 208.5 0 0    then  /bbstation place blackjack blackjack-7
+/tp @s 284.5 41 240.5 90 0    then  /bbstation place leaderboard leaderboard-1
+/tp @s 300.5 41 240.5 -90 0    then  /bbstation place leaderboard leaderboard-2
+/tp @s 277.5 61 177.5 180 0    then  /bbstation place mines mines-1
+/tp @s 286.5 61 177.5 180 0    then  /bbstation place mines mines-2
+/tp @s 295.5 61 177.5 180 0    then  /bbstation place mines mines-3
+/tp @s 304.5 61 177.5 180 0    then  /bbstation place mines mines-4
+/tp @s 313.5 61 177.5 180 0    then  /bbstation place mines mines-5
+/tp @s 277.5 61 199.5 0 0    then  /bbstation place mines mines-6
+/tp @s 286.5 61 199.5 0 0    then  /bbstation place mines mines-7
+/tp @s 295.5 61 199.5 0 0    then  /bbstation place mines mines-8
+/tp @s 304.5 61 199.5 0 0    then  /bbstation place mines mines-9
+/tp @s 313.5 61 199.5 0 0    then  /bbstation place mines mines-10
+/tp @s 271.5 61 179.5 90 0    then  /bbstation place jackpot jackpot-1
+/tp @s 307.5 44 172.5 0 0    then  /bbstation row roulette 3
 ```
 
-Before placing, clear the atrium. A station only checks that it does not overlap another station, so it will
-build straight into any map blocks in the way:
-
-```
-/fill 268 44 174 315 56 202 air
-/fill 285 44 183 298 58 192 air
-/fill 268 43 174 315 43 202 polished_andesite
-/fill 268 43 174 315 43 174 cut_sandstone
-/fill 268 43 202 315 43 202 cut_sandstone
-/fill 268 43 174 268 43 202 cut_sandstone
-/fill 315 43 174 315 43 202 cut_sandstone
-/fill 269 43 190 314 43 191 smooth_sandstone
-```
-
-The staircase, step by step (i = 0 to 14): `/setblock (272+i) (44+i) z sandstone_stairs[facing=east]` for z 164, 165
-and 166, `cut_sandstone` under each step down to y 44, and air above each step up to y 58 (to y 60 for the last
-step) so there is headroom where it passes through the upper floor. Then put `sandstone_wall` at y 59 along
-z 163 and z 167 (x 282-286) and along x 281 (z 163-167).
-
-Placing the stations replaces only floor tiles under them (the ring floors at y 43, and floor blocks under the
-mines bases at y 58). No walls or other structure is touched.
+Clear the atrium first (see git history of this file for the clear and staircase commands), remove the card
+tables, and cut the top-room doorways.
 
 ## Converting the schematic
 
 The file is the old MCEdit `.schematic` format (1.12 block ids). WorldEdit 7.4.7 on Paper 26.4 converts it on load:
 `//schem load <name>.schematic mcedit`, then `//paste -a` while standing at 292 41 243 to put its corner at 0,0,0.
-1,372 leaf blocks in the file are not marked "placed by player", so they slowly decay once pasted. In the
-delivered world every one of them has been put back and made persistent. To fix a fresh paste, set each one to
-`<type>_leaves[persistent=true]` (oak, spruce, birch, jungle, acacia or dark oak). A whole-map `//replace` works
-too, but it is slow at this size. Force-load the chunks first (`/forceload add`), because console commands do
-nothing in chunks that are not loaded. The schematic's signs are blank, so the "Failed to parse" lines
-in the log while pasting lose nothing.
+1,372 leaf blocks in the file are not marked as placed by a player and slowly decay; in the delivered world they
+are all restored and persistent. The schematic's signs are blank, so the "Failed to parse" lines while pasting
+lose nothing.
 
 ## Installing the delivered world
 
-The world is not stored in git because it is too large. Get it from the `blockbet-casino-map.zip` sent with this
-change. Copy its `casino` folder next to `paper.jar`, and its `plugins/BlockBet/stations.yml` into
-`plugins/BlockBet/`. Then set these in `server.properties` so that chunks outside the island stay empty void:
-
-```
-level-name=casino
-level-type=minecraft\:flat
-generator-settings={"layers"\:[{"block"\:"minecraft\:air","height"\:1}],"biome"\:"minecraft\:plains"}
-```
+Get `blockbet-casino-map-v2.zip`. Stop Minecraft, replace `/opt/mc/casino` with its `casino` folder, copy its
+`plugins/BlockBet/stations.yml` into `/opt/mc/plugins/BlockBet/`, `chown -R blockbet:blockbet` both, start.
+The screens' maps live inside the world (`casino/data/minecraft/maps`) and their ids are in `stations.yml`, so
+copy both together. `server.properties` needs `level-name=casino` and the void flat generator settings.

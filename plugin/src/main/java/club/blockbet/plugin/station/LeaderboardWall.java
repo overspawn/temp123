@@ -36,6 +36,7 @@ public final class LeaderboardWall extends Station {
     public LeaderboardWall(BlockBet plugin, String id, Location origin, BlockFace facing) {
         super(plugin, id, "leaderboard", origin, facing);
         screen = new Screen(this, -2, 3, 0, 5, 3);
+        page = Math.floorMod(id.hashCode(), PAGES.length);   // walls side by side show different boards
     }
 
     @Override protected void layout() {
