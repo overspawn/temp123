@@ -13,6 +13,9 @@ export const config = {
   // Balances and bets are stored as whole numbers of 1/unitsPerCoin of a coin (default 0.01), so
   // every amount can have 2 decimals and the integer game math stays exact. The API speaks units.
   unitsPerCoin: num('UNITS_PER_COIN', 100),
+  // TEST_SERVER=1 marks a test server: scripts/testcoins.js may give free coins, and the backend accepts a
+  // database that has them. Never set it on the live server.
+  testServer: env.TEST_SERVER === '1',
   price: {
     // Chainlink ETH/USD aggregator on Ethereum mainnet (8 decimals).
     feed: env.CHAINLINK_ETH_USD ?? '0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419',

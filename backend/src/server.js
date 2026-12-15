@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { config } from './config.js';
 import { openDb } from './db.js';
+import { checkTestCoins } from './testcoins.js';
 import * as L from './ledger.js';
 import { hashSeed } from './fair.js';
 import { startWatcher, makeRpc } from './watcher.js';
@@ -130,6 +131,8 @@ export function createApp(db) {
 // pathToFileURL makes this check work on Windows paths too.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const db = openDb(config.dbPath);
+  checkTestCoins(db, config.testServer);
+  if (config.testServer) console.warn('TEST SERVER (TEST_SERVER=1): free test coins are allowed. Never use this database live.');
   if (config.rpcUrl) {
     const getPrice = makeChainlinkPrice(makeRpc(config.rpcUrl));
     const refresh = () => getPrice().catch((e) => console.error('price:', e.message));

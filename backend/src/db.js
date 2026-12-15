@@ -141,6 +141,15 @@ export function openDb(path = ':memory:') {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- Free coins given on a TEST server only (scripts/testcoins.js). The backend refuses to start on a
+    -- database that has any of these unless TEST_SERVER=1, so test coins can't reach the live server.
+    CREATE TABLE IF NOT EXISTS test_grants (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      amount INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS bets_user ON bets(user_id);
     CREATE INDEX IF NOT EXISTS bets_time ON bets(created_at);
     CREATE INDEX IF NOT EXISTS rounds_open ON rounds(status, game);

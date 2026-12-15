@@ -43,7 +43,7 @@ is removed or the server restarts.
 
 ## Staff account guardrails
 Goal: even if an owner's or staff Minecraft account is hijacked, it cannot create or move coins.
-- **No route can grant coins.** Coins only enter through confirmed on-chain deposits, game settlement, the daily reward and rakeback. There is no "give", "set balance" or "refund player" command anywhere, so OP or any permission gives nothing. Enforced by `no-withdrawal.test.js`.
+- **No route can grant coins.** Coins only enter through confirmed on-chain deposits, game settlement, the daily reward and rakeback. There is no "give", "set balance" or "refund player" command anywhere, so OP or any permission gives nothing. Enforced by `no-withdrawal.test.js`. The one exception is free test coins on a test server (`docs/TESTING.md`): a root-only command-line script that refuses unless `TEST_SERVER=1`, and the backend won't start on a database holding test coins without that flag.
 - **Admin is read-only.** `/bbadmin user|stats|locked` only reads. It is allowed for the console and for UUIDs listed in `config.yml` `admins` (a file on the server, not a permission), and every use is logged.
 - **The API only listens on 127.0.0.1** and needs `PLUGIN_KEY`; nothing in-game can reach it directly.
 - **The deposit seed is never on the server.** Only the xpub is; sweeping needs the seed typed in by hand on the owner's PC.
