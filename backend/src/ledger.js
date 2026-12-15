@@ -23,6 +23,8 @@ const userById = (db, id) => db.prepare('SELECT * FROM users WHERE id = ?').get(
 // Every ledger row records its promo part, so SUM(ledger.promo) = promo_balance for every user.
 
 export const paidBalance = (u) => u.balance - u.promo_balance;
+// Paid coins that can be tipped right now (claimed rakeback has to be wagered first).
+export const tippable = (u) => Math.max(0, u.balance - u.promo_balance - (u.tip_lock ?? 0));
 export const promoShare = (payout, wager, promo) => (wager > 0 && promo > 0 ? Math.floor(payout * promo / wager) : 0);
 
 /** Take a wager. Returns the promo part of it. pvp: paid coins only. Call inside a transaction. */
@@ -32,7 +34,9 @@ export function takeWager(db, u, wager, ref, { pvp = false } = {}) {
     throw new Error('insufficient balance');
   }
   const promo = pvp ? 0 : Math.min(u.promo_balance, wager);
-  db.prepare('UPDATE users SET balance = balance - ?, promo_balance = promo_balance - ? WHERE id = ?').run(wager, promo, u.id);
+  // paid coins wagered wear down the rakeback that still has to be played through before tipping
+  db.prepare('UPDATE users SET balance = balance - ?, promo_balance = promo_balance - ?, tip_lock = MAX(0, tip_lock - ?) WHERE id = ?')
+    .run(wager, promo, wager - promo, u.id);
   db.prepare("INSERT INTO ledger (user_id,kind,amount,ref,promo) VALUES (?, 'bet', ?, ?, ?)").run(u.id, -wager, ref, -promo);
   return promo;
 }
@@ -275,8 +279,9 @@ export function claimRakeback(db, userId) {
     assertCanPlay(u);
     const coins = Math.floor(u.rakeback_milli / 1000);
     if (coins < 1) throw new Error('no rakeback to claim yet');
-    db.prepare('UPDATE users SET rakeback_milli = rakeback_milli - ? WHERE id = ?').run(coins * 1000, userId);
-    credit(db, userId, coins, config.bonusesArePromo ? coins : 0, 'bonus', 'rakeback');
+    // Rakeback is paid in real coins, but they must be wagered once before they can be tipped.
+    db.prepare('UPDATE users SET rakeback_milli = rakeback_milli - ?, tip_lock = tip_lock + ? WHERE id = ?').run(coins * 1000, coins, userId);
+    credit(db, userId, coins, 0, 'bonus', 'rakeback');
     return { amount: coins, balance: u.balance + coins };
   });
 }

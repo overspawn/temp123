@@ -1,7 +1,7 @@
 // Tips between players. Paid coins only (never promo coins), with guardrails against selling coins
 // and against emptying a hacked account in one go. Every tip is in the tips table and the ledger.
 import { config } from './config.js';
-import { tx, assertCanPlay, paidBalance, stats } from './ledger.js';
+import { tx, assertCanPlay, paidBalance, tippable, stats } from './ledger.js';
 
 const T = () => config.tips;
 
@@ -24,6 +24,8 @@ export function tip(db, fromId, to, amount, now = Date.now()) {
       throw new Error(`you can tip up to ${(T().dailyMax / config.unitsPerCoin).toFixed(2)} coins a day (${((T().dailyMax - sent) / config.unitsPerCoin).toFixed(2)} left today)`);
     if (paidBalance(from) < amount)
       throw new Error(from.balance >= amount ? 'promo coins cannot be tipped: not enough paid coins' : 'insufficient balance');
+    if (tippable(from) < amount)
+      throw new Error(`${(from.tip_lock / config.unitsPerCoin).toFixed(2)} coins of rakeback must be wagered before they can be tipped`);
     const r = db.prepare('INSERT INTO tips (from_user, to_user, amount, created_ms) VALUES (?,?,?,?)').run(from.id, rcv.id, amount, now);
     const ref = 'tip:' + Number(r.lastInsertRowid);
     db.prepare('UPDATE users SET balance = balance - ? WHERE id = ?').run(amount, from.id);

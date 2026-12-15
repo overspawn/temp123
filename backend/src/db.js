@@ -192,6 +192,9 @@ function migrate(db) {
     // Part of balance that is promo coins: never paid for with ETH, only playable against the house,
     // never tipped. Always 0 <= promo_balance <= balance.
     ['promo_balance', 'INTEGER NOT NULL DEFAULT 0 CHECK (promo_balance >= 0)'],
+    // Paid coins that must be wagered before they can be tipped (claimed rakeback). Bets with paid
+    // coins wear it down; it never makes coins promo, it only holds them back from /tip.
+    ['tip_lock', 'INTEGER NOT NULL DEFAULT 0 CHECK (tip_lock >= 0)'],
   ];
   for (const [col, type] of cols) if (!have.has(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
 

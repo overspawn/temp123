@@ -119,6 +119,8 @@ public final class Commands implements CommandExecutor, TabCompleter {
             Component line = Theme.TEXT.text(p, "Balance: ").append(Theme.GOLD.text(p, Fmt.coins(r.get("balance").getAsLong()) + " coins"));
             if (promo > 0) line = line.append(Theme.MUTED.text(p, "  (" + Fmt.coins(promo) + " are promo coins: house games only, can't be tipped)"));
             Theme.send(p, line);
+            long lock = r.has("tipLock") ? r.get("tipLock").getAsLong() : 0;
+            if (lock > 0) Theme.send(p, Theme.MUTED.text(p, "Wager " + Fmt.coins(lock) + " more coins to unlock your rakeback for tipping."));
         }, err -> Theme.send(p, Theme.LOSS.text(p, err)));
     }
 

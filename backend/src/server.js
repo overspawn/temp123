@@ -41,7 +41,7 @@ export const HANDLERS = {
       settings: { showStat: u.show_stat, privateWallet: !!u.private_wallet, privateWagered: !!u.private_wagered, privateProfit: !!u.private_profit },
     };
   },
-  'GET /balance': (db, u) => ({ balance: u.balance, promo: u.promo_balance, paid: L.paidBalance(u) }),
+  'GET /balance': (db, u) => ({ balance: u.balance, promo: u.promo_balance, paid: L.paidBalance(u), tipLock: u.tip_lock, tippable: L.tippable(u) }),
   'POST /tip': (db, u, b) => tip(db, u.id, b.to, b.amount),
   'GET /fair': (db, u) => ({ serverSeedHash: hashSeed(u.server_seed), clientSeed: u.client_seed, nonce: u.nonce }),
   'POST /fair/rotate': (db, u, b) => L.rotateSeed(db, u.id, b.clientSeed),

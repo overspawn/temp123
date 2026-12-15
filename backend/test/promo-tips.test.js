@@ -95,7 +95,7 @@ test('player-vs-player games take paid coins only: coinflip tables and jackpot r
   audit(db);
 });
 
-test('daily reward, rakeback and test coins are promo coins', () => {
+test('daily reward and test coins are promo coins; rakeback is real but must be wagered before tipping', () => {
   const db = openDb();
   const a = player(db, 'Fay', config.minDepositUsd * config.unitsPerCoin);
   const d = L.claimDaily(db, a.id);
@@ -104,7 +104,8 @@ test('daily reward, rakeback and test coins are promo coins', () => {
   assert.equal(get(db, a).promo_balance, d.amount + 700);
   db.prepare('UPDATE users SET rakeback_milli = 5000 WHERE id = ?').run(a.id);
   L.claimRakeback(db, a.id);
-  assert.equal(get(db, a).promo_balance, d.amount + 705);
+  assert.equal(get(db, a).promo_balance, d.amount + 700);      // rakeback is not promo
+  assert.equal(get(db, a).tip_lock, 5);
   audit(db);
 });
 
@@ -143,6 +144,27 @@ test('tips: promo coins cannot be tipped, new accounts wait, locked players cann
   L.lockAccount(db, j.id, 'self_exclude');
   const m = player(db, 'Max', 5000);
   assert.throws(() => tip(db, m.id, 'Jo', 100, now), /cannot receive/);
+  audit(db);
+});
+
+test('rakeback: real coins, tippable only after being wagered with paid coins', () => {
+  const db = openDb();
+  const now = Date.now();
+  const a = player(db, 'Rak', 1000);
+  player(db, 'Tom', 0);
+  db.prepare('UPDATE users SET rakeback_milli = ? WHERE id = ?').run(500 * 1000, a.id);
+  L.claimRakeback(db, a.id);                                    // 500 real coins, locked for tips
+  assert.equal(L.paidBalance(get(db, a)), 1500);
+  assert.equal(L.tippable(get(db, a)), 1000);
+  assert.throws(() => tip(db, a.id, 'Tom', 1200, now), /rakeback must be wagered/);
+  promoGrant(db, a, 300);
+  L.placeBet(db, a.id, 'plinko', 500, fixed(500));             // 300 promo + 200 paid wagered: lock 500 -> 300
+  assert.equal(get(db, a).tip_lock, 300);
+  L.placeBet(db, a.id, 'plinko', 400, fixed(400));             // promo first again? no promo left after the payout split
+  assert.ok(get(db, a).tip_lock <= 300);
+  L.placeBet(db, a.id, 'plinko', 1000, fixed(1000));           // enough paid wagering: unlocked
+  assert.equal(get(db, a).tip_lock, 0);
+  tip(db, a.id, 'Tom', 1200, now);
   audit(db);
 });
 

@@ -52,7 +52,8 @@ export const config = {
     { name: 'Diamond', minWagered: 250_000_000, rakeback: 0.15, daily: 25_000 },
   ],
   dailyCooldownMs: 24 * 60 * 60 * 1000,
-  // Daily reward and rakeback are free coins, so they are promo coins: house games only, never tipped.
+  // The daily reward is free coins, so it pays promo coins: house games only, never tipped.
+  // (Rakeback pays real coins that must be wagered once before they can be tipped: see claimRakeback.)
   bonusesArePromo: env.BONUSES_ARE_PROMO !== '0',
   // Promo coins given by hand (scripts/promo.js): largest single grant, in units.
   promo: { maxGrant: num('PROMO_MAX_GRANT', 1_000_000) },
