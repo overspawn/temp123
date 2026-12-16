@@ -89,6 +89,10 @@ public final class MapStyle {
                 if (b.getRelative(f).getType() == Material.REDSTONE_LAMP) return null;
             return Bukkit.createBlockData("minecraft:quartz_slab[type=" + (t.getHalf() == org.bukkit.block.data.Bisected.Half.TOP ? "top" : "bottom") + "]");
         }
+        // the pillars' tops and bands: brown mushroom caps (scrambled faces since the paste) and coarse dirt
+        if (b.getType() == Material.BROWN_MUSHROOM_BLOCK && b.getBlockData() instanceof org.bukkit.block.data.MultipleFacing mf
+                && !mf.getFaces().isEmpty()) return Material.GOLD_BLOCK.createBlockData();
+        if (b.getType() == Material.COARSE_DIRT && b.getY() >= 45) return Material.DARK_OAK_PLANKS.createBlockData();
         String key = b.getType().getKey().getKey();
         String to = SWAP.get(key);
         if (to == null) return null;
