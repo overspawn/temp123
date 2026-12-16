@@ -157,7 +157,7 @@ if [ ! -f "$MC/server.properties" ]; then
   cat > "$MC/server.properties" <<EOF
 motd=§f§lBlock§b§lBet §7blockbet.club
 online-mode=true
-enforce-secure-profile=true
+enforce-secure-profile=false
 server-port=25565
 max-players=60
 view-distance=8
@@ -168,6 +168,9 @@ EOF
 fi
 # Never run the real server in offline mode: anyone could log in as an owner.
 sed -i 's/^online-mode=.*/online-mode=true/' "$MC/server.properties"
+# Old clients (1.8 to 1.18, through ViaVersion) have no chat signing key: with secure profiles enforced
+# the server turns their chat off ("Chat disabled due to missing profile public key").
+sed -i 's/^enforce-secure-profile=.*/enforce-secure-profile=false/' "$MC/server.properties"
 
 if [ ! -f "$MC/plugins/BlockBet/config.yml" ]; then
   say "Admins for /bbadmin (read-only lookups)"
