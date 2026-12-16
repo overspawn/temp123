@@ -43,7 +43,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
             case "blackjack" -> gate(p, () -> new club.blockbet.plugin.game.BlackjackMenu(plugin, p).open());
             case "dice" -> gate(p, () -> new club.blockbet.plugin.game.DiceMenu(plugin, p).open());
             case "limbo" -> gate(p, () -> new club.blockbet.plugin.game.LimboMenu(plugin, p).open());
-            case "slots" -> gate(p, () -> new club.blockbet.plugin.game.SlotsMenu(plugin, p).open());
+            case "slots" -> gate(p, () -> new club.blockbet.plugin.game.TumbleMenu(plugin, p).open());
             case "keno" -> gate(p, () -> new club.blockbet.plugin.game.KenoMenu(plugin, p, null).open());
             case "crates" -> gate(p, () -> new club.blockbet.plugin.game.CratesMenu(plugin, p).open());
             case "race" -> race(p);
