@@ -38,7 +38,7 @@ import org.bukkit.scheduler.BukkitTask;
 public final class HorseBooth extends Station {
     static final String[] NAMES = {"Thunder", "Biscuit", "Comet", "Pickles", "Rocket"};
     static final Horse.Color[] COLOURS = {Horse.Color.BLACK, Horse.Color.CHESTNUT, Horse.Color.WHITE, Horse.Color.CREAMY, Horse.Color.DARK_BROWN};
-    private static final byte[] LANE_COL = {Screen.RED, Screen.BLUE, Screen.GREEN, Screen.YELLOW, Screen.ORANGE};
+    static final byte[] LANE_COL = {Screen.RED, Screen.BLUE, Screen.GREEN, Screen.YELLOW, Screen.ORANGE};
     static final net.kyori.adventure.text.format.NamedTextColor[] NAME_COL = {net.kyori.adventure.text.format.NamedTextColor.RED, net.kyori.adventure.text.format.NamedTextColor.BLUE,
             net.kyori.adventure.text.format.NamedTextColor.GREEN, net.kyori.adventure.text.format.NamedTextColor.YELLOW, net.kyori.adventure.text.format.NamedTextColor.GOLD};
     static final org.bukkit.Color[] DYE = {org.bukkit.Color.RED, org.bukkit.Color.BLUE, org.bukkit.Color.LIME, org.bukkit.Color.YELLOW, org.bukkit.Color.ORANGE};
@@ -170,7 +170,7 @@ public final class HorseBooth extends Station {
     }
 
     /** Where horse `lane` is, as a share of the track, t ms into the race (the finishing order decides who arrives first). */
-    double progress(int lane, int rank, long t, long raceMs) {
+    static double progress(int lane, int rank, long t, long raceMs) {
         double T = raceMs * (0.80 + 0.035 * rank);
         double f = Math.min(1, t / T);
         double wobble = 0.05 * Math.sin(t / 700.0 + lane * 1.7) * (1 - f);
