@@ -45,6 +45,9 @@ commands:
     description: Pick a target multiplier
   slots:
     description: Spin the ore slot machine
+  crates:
+    description: Open crates, battle bots or other players
+    aliases: [crate, cases]
   keno:
     description: Pick up to 10 numbers out of 40
   race:

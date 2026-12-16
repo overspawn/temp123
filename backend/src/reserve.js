@@ -6,7 +6,7 @@
 //   available      = total reserve - liabilities - exposure
 //
 // Everything except reserve_events is read from the tables the games already keep (users, deposits,
-// rounds, table_bets), inside the same transaction that takes a bet, so the numbers cannot drift and
+// rounds, table_bets, crate_battles), inside the same transaction that takes a bet, so the numbers cannot drift and
 // survive restarts. Promo coins (balance.promo_balance, bet.promo) are left out everywhere: promo stakes
 // add nothing to the reserve and promo winnings take nothing from it.
 //
@@ -32,7 +32,8 @@ const refuse = (why) => { throw new ReserveError(why); };
 // ------------------------------------------------------------------ state
 
 export function exposure(db) {
-  const solo = one(db, "SELECT COALESCE(SUM(exposure),0) e FROM rounds WHERE status = 'open'").e;
+  const solo = one(db, "SELECT COALESCE(SUM(exposure),0) e FROM rounds WHERE status = 'open'").e
+    + one(db, "SELECT COALESCE(SUM(exposure),0) e FROM crate_battles WHERE status = 'open'").e;   // player crate battles waiting for seats
   const tables = liveTableExposure(db).reduce((a, t) => a + t.worst, 0);
   return { solo, tables, total: solo + tables };
 }

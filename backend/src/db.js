@@ -120,6 +120,27 @@ export function openDb(path = ':memory:') {
       created_ms INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS crate_battles (
+      id INTEGER PRIMARY KEY,
+      creator_id INTEGER NOT NULL REFERENCES users(id),
+      crate TEXT NOT NULL,
+      seats INTEGER NOT NULL,
+      rounds INTEGER NOT NULL,
+      cost INTEGER NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('open','done','refunded')),
+      server_seed TEXT NOT NULL,
+      created_ms INTEGER NOT NULL,
+      done_ms INTEGER,
+      exposure INTEGER NOT NULL DEFAULT 0,
+      result TEXT
+    );
+    CREATE TABLE IF NOT EXISTS crate_battle_seats (
+      battle_id INTEGER NOT NULL REFERENCES crate_battles(id),
+      seat INTEGER NOT NULL,
+      user_id INTEGER REFERENCES users(id),
+      PRIMARY KEY (battle_id, seat)
+    );
+
     -- Physical (in-world) tables: one shared round at a time per station.
     -- coinflip = player vs player challenge; roulette/crash = everyone nearby bets on the same round.
     CREATE TABLE IF NOT EXISTS table_rounds (

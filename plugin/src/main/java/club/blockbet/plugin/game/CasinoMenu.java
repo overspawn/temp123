@@ -17,9 +17,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
 
-/** /casino: the lobby. Eleven games in the middle, everything else along the bottom. */
+/** /casino: the lobby. Twelve games in the middle, everything else along the bottom. */
 public final class CasinoMenu extends Menu {
-    private static final int HEAD = 4, COINFLIP = 20, CRASH = 21, MINES = 22, ROULETTE = 23, JACKPOT = 24, PLINKO = 29, BLACKJACK = 30, DICE = 31, LIMBO = 32, SLOTS = 33, KENO = 34,
+    private static final int HEAD = 4, COINFLIP = 20, CRASH = 21, MINES = 22, ROULETTE = 23, JACKPOT = 24, CRATES = 25, PLINKO = 29, BLACKJACK = 30, DICE = 31, LIMBO = 32, SLOTS = 33, KENO = 34,
             BOARDS = 38, REWARDS = 39, DEPOSIT = 40, SETTINGS = 41, FAIR = 42;
     private final BlockBet plugin;
 
@@ -33,6 +33,7 @@ public final class CasinoMenu extends Menu {
         inv.setItem(MINES, game(Material.DIAMOND_ORE, "Mines", "Mine ores, dodge the TNT."));
         inv.setItem(ROULETTE, game(Material.REDSTONE_BLOCK, "Roulette", "Redstone, coal or emerald."));
         inv.setItem(JACKPOT, game(Material.CHEST, "Jackpot", "Throw coins in, one player loots the chest."));
+        inv.setItem(CRATES, game(Material.ENDER_CHEST, "Crates", "Open crates, battle bots or players."));
         inv.setItem(PLINKO, game(Material.SNOWBALL, "Plinko", "Drop the ball, land on a multiplier."));
         inv.setItem(BLACKJACK, game(Material.PAPER, "Blackjack", "Beat the dealer to 21. Blackjack pays 6:5."));
         inv.setItem(DICE, game(Material.TARGET, "Dice", "Roll under or over your target."));
@@ -78,6 +79,7 @@ public final class CasinoMenu extends Menu {
             case LIMBO -> new LimboMenu(plugin, viewer);
             case SLOTS -> new SlotsMenu(plugin, viewer);
             case KENO -> new KenoMenu(plugin, viewer, null);
+            case CRATES -> new CratesMenu(plugin, viewer);
             case BOARDS -> new LeaderboardMenu(plugin, viewer, "winners", "all", 0);
             case REWARDS -> new RewardsMenu(plugin, viewer);
             case SETTINGS -> new SettingsMenu(plugin, viewer);

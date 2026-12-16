@@ -25,6 +25,7 @@ import { startBackups } from './backup.js';
 import { reserveState } from './reserve.js';
 import { startTelegram } from './telegram.js';
 import { resetOne } from './staff.js';
+import * as CR from './games/crates.js';
 import { isStaff } from './ledger.js';
 
 // Every route the API has. There is deliberately no withdraw, cash-out, sell or "set balance" route,
@@ -90,6 +91,15 @@ export const HANDLERS = {
   'POST /table/dice': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'dice', b.wager, dice(b.target, b.side, b.wager)),
   'POST /table/limbo': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'limbo', b.wager, limbo(b.target, b.wager)),
   'POST /table/slots': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'slots', b.wager, slots(b.wager)),
+  'GET /crates': () => CR.cratesView(),
+  'POST /bet/crates': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'crates', CR.soloWager(b.crate, b.count ?? 1), CR.openCrates(b.crate, b.count ?? 1)),
+  'POST /bet/crates/bots': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'crates', CR.battleCost(b.crate, b.rounds), CR.botBattle(b.crate, b.seats, b.rounds)),
+  'GET /crates/battles': (db) => CR.battlesView(db),
+  'GET /crates/battle': (db, u, b, q) => CR.battleView(db, Number(q.get('id'))),
+  'POST /crates/battle/create': (db, u, b) => CR.createBattle(db, u.id, b.crate, b.seats, b.rounds),
+  'POST /crates/battle/join': (db, u, b) => CR.joinBattle(db, u.id, b.id),
+  'POST /crates/battle/bots': (db, u, b) => CR.fillWithBots(db, u.id, b.id),
+  'POST /crates/battle/cancel': (db, u, b) => CR.cancelBattle(db, u.id, b.id),
   'GET /race': (db, u) => raceView(db, u.id),
   'GET /referral': (db, u) => referralView(db, u),
   'POST /referral/set': (db, u, b) => setReferrer(db, u.id, b.code),
@@ -175,7 +185,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   else console.warn('RPC_URL not set: deposit watcher disabled');
   if (config.pluginKey === 'dev-only-change-me') console.warn('PLUGIN_KEY is not set: using an insecure default');
-  setInterval(() => { try { settleJackpot(db); sweepCrash(db); TB.settleTables(db); } catch (e) { console.error('games:', e.message); } }, 1000);
+  setInterval(() => { try { settleJackpot(db); sweepCrash(db); TB.settleTables(db); CR.expireBattles(db); } catch (e) { console.error('games:', e.message); } }, 1000);
   setInterval(() => { try { const r = settleRace(db); if (r) console.log('race paid:', JSON.stringify(r)); } catch (e) { console.error('race:', e.message); } }, 60_000);
   startBackups(db, config.backup);
   const rs = reserveState(db);
