@@ -68,7 +68,7 @@ public final class LiveBlackjackTable extends Station {
 
     public LiveBlackjackTable(BlockBet plugin, String id, Location origin, BlockFace facing) {
         super(plugin, id, "livebj", origin, facing);
-        screen = new Screen(this, -2, 2, 3, 5, 2);   // y 1..2: low enough to read from the chairs
+        screen = new Screen(this, -2, 3, 3, 5, 2);   // y 2..3: above the dealer's head, nothing in front of it
     }
 
     @Override protected void layout() {
@@ -78,9 +78,10 @@ public final class LiveBlackjackTable extends Station {
             set(x, 0, 1, end ? Material.DARK_OAK_LOG : Material.GREEN_WOOL);
         }
         for (int x = -2; x <= 2; x++) seat(x, 0, -1);
-        for (int x = -2; x <= 2; x++) { set(x, 0, 3, Material.DARK_OAK_PLANKS); set(x, 1, 3, Material.AIR); set(x, 2, 3, Material.AIR); set(x, 3, 3, Material.DARK_OAK_PLANKS); }
+        // behind the dealer: a low counter (y 0), then open space and the screen on a dark wall
+        for (int x = -2; x <= 2; x++) { set(x, 0, 3, Material.DARK_OAK_SLAB); set(x, 1, 3, Material.AIR); set(x, 2, 3, Material.AIR); set(x, 3, 3, Material.AIR); }
         screen.layoutWall(Material.BLACK_TERRACOTTA);
-        for (int x = -2; x <= 2; x++) set(x, 3, 4, Material.BLACK_TERRACOTTA);
+        for (int x = -2; x <= 2; x++) { set(x, 0, 4, Material.BLACK_TERRACOTTA); set(x, 1, 4, Material.BLACK_TERRACOTTA); }
         for (int y = 0; y <= 4; y++) { set(-3, y, 3, Material.QUARTZ_PILLAR); set(3, y, 3, Material.QUARTZ_PILLAR); }
         for (int x = -2; x <= 2; x++) set(x, 4, 3, x == 0 ? Material.GOLD_BLOCK : Material.DARK_OAK_PLANKS);
     }
@@ -394,8 +395,12 @@ public final class LiveBlackjackTable extends Station {
         if (oldFramesGone || !loc(0, 3, 3).isChunkLoaded()) return;
         oldFramesGone = true;
         for (int x = -2; x <= 2; x++)
-            for (org.bukkit.entity.Entity e : world.getNearbyEntities(loc(x, 3.5, 3), 0.4, 0.3, 0.4))
+            for (org.bukkit.entity.Entity e : world.getNearbyEntities(loc(x, 1.5, 3), 0.4, 0.3, 0.4))
                 if (e instanceof org.bukkit.entity.ItemFrame) e.remove();
+        // a table built by an older version still has blocks where the screen hangs now: rebuild it once
+        boolean stale = at(0, 0, 3).getType() != Material.DARK_OAK_SLAB;
+        for (int x = -2; x <= 2 && !stale; x++) for (int y = 1; y <= 3; y++) if (!at(x, y, 3).getType().isAir()) stale = true;
+        if (stale) { build(); plugin.getLogger().info("Rebuilt live blackjack table " + id + " to the new layout."); }
     }
 
     @Override public void tick(long now) {
@@ -651,21 +656,22 @@ public final class LiveBlackjackTable extends Station {
     // ------------------------------------------------------------ screen (640 x 256)
     @SuppressWarnings("deprecation")
     private static byte rgb(int r, int g, int b) { return MapPalette.matchColor(r, g, b); }
-    private static final byte FELT = rgb(16, 84, 46), FELT_DARK = rgb(10, 60, 32), CARD = rgb(245, 245, 240), BACK = rgb(150, 30, 40), INK = rgb(25, 25, 30);
+    private static final byte FELT = rgb(0, 106, 0), FELT_DARK = rgb(0, 66, 0), CARD = rgb(255, 255, 255), BACK = rgb(150, 30, 40), INK = rgb(25, 25, 30);
+    private static final int CW = 30, CH = 42;   // card size on the screen
     private static final String[] HEART = {".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X.."}, DIAMOND = {"..X..", ".XXX.", "XXXXX", ".XXX.", "..X.."},
             SPADE = {"..X..", ".XXX.", "XXXXX", "XXXXX", "..X.."}, CLUB = {".XXX.", ".XXX.", "XXXXX", "XXXXX", "..X.."};
 
     private void card(int x, int y, String c) {
-        screen.fill(x, y, 22, 30, INK);
-        if (c == null) { screen.fill(x + 1, y + 1, 20, 28, BACK); screen.fill(x + 4, y + 4, 14, 22, rgb(190, 60, 70)); return; }
-        screen.fill(x + 1, y + 1, 20, 28, CARD);
+        screen.fill(x, y, CW, CH, INK);
+        if (c == null) { screen.fill(x + 1, y + 1, CW - 2, CH - 2, BACK); screen.fill(x + 5, y + 5, CW - 10, CH - 10, rgb(190, 60, 70)); return; }
+        screen.fill(x + 1, y + 1, CW - 2, CH - 2, CARD);
         char suit = c.charAt(c.length() - 1);
         String rank = c.substring(0, c.length() - 1);
         boolean red = suit == 'H' || suit == 'D';
         byte col = red ? Screen.RED : INK;
-        screen.text(rank, x + 3, y + 3, 1, col);
+        screen.text(rank, x + 3, y + 3, 2, col);
         String[] pip = suit == 'H' ? HEART : suit == 'D' ? DIAMOND : suit == 'S' ? SPADE : CLUB;
-        for (int r = 0; r < 5; r++) for (int k = 0; k < 5; k++) if (pip[r].charAt(k) == 'X') screen.fill(x + 6 + k * 2, y + 14 + r * 2, 2, 2, col);
+        for (int r = 0; r < 5; r++) for (int k = 0; k < 5; k++) if (pip[r].charAt(k) == 'X') screen.fill(x + 8 + k * 3, y + 22 + r * 3, 3, 3, col);
     }
 
     private void cards(int x, int y, List<String> cs, int step) {
@@ -690,9 +696,9 @@ public final class LiveBlackjackTable extends Station {
             int v = visible("dealer", dc.size());
             List<String> show = new ArrayList<>();
             for (int i = 0; i < v; i++) show.add("?".equals(dc.get(i)) ? null : dc.get(i));
-            cards(320 - (v * 26) / 2, 38, show, 26);
+            cards(320 - (v * 34) / 2, 36, show, 34);
             boolean hidden = dc.contains("?") || v < dc.size();
-            if (v > 0) screen.textCentered(hidden ? "?" : String.valueOf(r.getAsJsonObject("dealer").get("total").getAsInt()), 320, 72, 1, Screen.WHITE);
+            if (v > 0) screen.text(hidden ? "?" : String.valueOf(r.getAsJsonObject("dealer").get("total").getAsInt()), 320 + (v * 34) / 2 + 8, 50, 2, Screen.WHITE);
         }
         // status line
         String line; byte lc = Screen.WHITE;
@@ -706,7 +712,7 @@ public final class LiveBlackjackTable extends Station {
             int d = r.getAsJsonObject("dealer").get("total").getAsInt();
             line = d > 21 ? "DEALER BUSTS" : "DEALER HAS " + d;
         }
-        screen.textCentered(line, 320, 86, 1, lc);
+        screen.textCentered(line, 320, 82, Screen.textWidth(line, 2) <= 620 ? 2 : 1, lc);
         // seats
         for (int n = 1; n <= SEATS; n++) {
             int x0 = (n - 1) * 128 + 2, y0 = 100;
@@ -724,13 +730,14 @@ public final class LiveBlackjackTable extends Station {
                 JsonObject hand = hands.get(h).getAsJsonObject();
                 List<String> cs = strings(hand.getAsJsonArray("cards"));
                 int v = visible(n + ":" + h, cs.size());
-                int y = y0 + 42 + h * 48;
-                cards(x0 + 6, y, cs.subList(0, v), Math.min(16, cs.size() > 1 ? 90 / (cs.size() - 1) : 16));
+                int y = y0 + 36 + h * 56;
+                cards(x0 + 6, y, cs.subList(0, v), Math.min(22, cs.size() > 1 ? 84 / (cs.size() - 1) : 22));
                 if (v == cs.size() && v > 0) {
                     String tot = String.valueOf(hand.get("total").getAsInt());
                     byte tc = hand.get("total").getAsInt() > 21 ? Screen.RED : Screen.WHITE;
-                    screen.text(tot, x0 + 6, y + 33, 1, tc);
-                    if (turnHere && h == s.get("active").getAsInt() && hands.size() > 1) screen.text("<", x0 + 26, y + 33, 1, Screen.GOLD);
+                    int ts = hands.size() > 1 ? 1 : 2;
+                    screen.text(tot, x0 + 6, y + CH + 3, ts, tc);
+                    if (turnHere && h == s.get("active").getAsInt() && hands.size() > 1) screen.text("<", x0 + 26, y + CH + 3, 1, Screen.GOLD);
                 }
             }
             if ("done".equals(st)) {
@@ -739,8 +746,9 @@ public final class LiveBlackjackTable extends Station {
                 boolean bj = false;
                 for (JsonElement h : hands) bj |= "blackjack".equals(h.getAsJsonObject().get("result").getAsString());
                 if (bj) res = "BLACKJACK";
-                screen.fill(x0 + 2, y0 + 132, 120, 20, pay > w ? rgb(30, 120, 60) : pay == w ? Screen.PANEL : rgb(120, 30, 40));
-                screen.textCentered(res, x0 + 62, y0 + 138, 1, Screen.WHITE);
+                screen.fill(x0 + 2, y0 + 130, 120, 22, pay > w ? rgb(30, 120, 60) : pay == w ? Screen.PANEL : rgb(120, 30, 40));
+                boolean big = Screen.textWidth(res, 2) <= 116;
+                screen.textCentered(res, x0 + 62, y0 + (big ? 134 : 138), big ? 2 : 1, Screen.WHITE);
             } else if (turnHere) {
                 long left = Math.max(0, r.getAsJsonObject("turn").get("msLeft").getAsLong() - age);
                 long full = plugin.getConfig().getLong("live-blackjack.turn-sec", 20) * 1000;
