@@ -85,7 +85,7 @@ commands:
     usage: /livebj <hit|stand|double|split|leave>
   dealer:
     description: Host a live blackjack table (admins and dealers)
-    usage: /dealer [deal|off] | /dealer add <player> | /dealer remove <player> | /dealer list
+    usage: /dealer [deal|lastcall|hurry|off] | /dealer add <player> | /dealer remove <player> | /dealer list
 permissions:
   blockbet.dealer:
     description: Host live blackjack tables (or add the player with /dealer add)
