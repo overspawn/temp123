@@ -26,10 +26,10 @@ import org.bukkit.scheduler.BukkitTask;
  * Crate battles against other players (paid coins only).
  *   rows 2-4  open battles: click to join; your own: left-click calls bots, right-click cancels
  *   row 5     the last finished battles: click to watch
- *   row 6     back, crate, seats, rounds, CREATE, refresh
+ *   row 6     back, crate, seats, rounds, vs bots / vs players, START or CREATE, refresh
  */
 public final class CrateBattleMenu extends Menu {
-    private static final int OPEN0 = 9, RECENT0 = 36, BACK = 45, CRATE = 47, SEATS = 48, ROUNDS = 49, CREATE = 51, REFRESH = 53;
+    private static final int OPEN0 = 9, RECENT0 = 36, BACK = 45, CRATE = 47, SEATS = 48, ROUNDS = 49, MODE = 50, CREATE = 51, REFRESH = 53;
     private static final Map<UUID, Long> WATCH = new HashMap<>();   // players waiting for their battle to fill
     private static BukkitTask watcher;
 
@@ -38,7 +38,7 @@ public final class CrateBattleMenu extends Menu {
     private JsonObject state;
     private final List<JsonObject> openList = new ArrayList<>(), recentList = new ArrayList<>();
     private BukkitTask refresher;
-    private boolean busy;
+    private boolean busy, bots = true;
 
     public CrateBattleMenu(BlockBet plugin, Player p, int crate, int seats, int rounds) {
         super(p, 6, Theme.ACCENT.text(p, "Crate battles").decoration(TextDecoration.BOLD, true)
@@ -61,7 +61,7 @@ public final class CrateBattleMenu extends Menu {
     private void redraw() {
         if (CratesMenu.catalog == null) return;
         inv.clear();
-        Items.frame(inv);
+        CratesMenu.dark(inv);
         openList.clear(); recentList.clear();
         String me = viewer.getUniqueId().toString();
         if (state != null) {
@@ -98,13 +98,15 @@ public final class CrateBattleMenu extends Menu {
         inv.setItem(BACK, Items.of(Material.ARROW, Theme.TEXT.text(viewer, "Back to crates"), List.of()));
         inv.setItem(CRATE, Items.of(CratesMenu.ICONS[sel], Theme.TEXT.text(viewer, crateName(CratesMenu.KEYS[sel])).decoration(TextDecoration.BOLD, true),
                 List.of(Theme.MUTED.text(viewer, Fmt.coins(price()) + " coins each"), Theme.MUTED.text(viewer, "Click to change"))));
-        inv.setItem(SEATS, Items.of(Material.ARMOR_STAND, Theme.TEXT.text(viewer, seats + " seats").decoration(TextDecoration.BOLD, true), List.of(Theme.MUTED.text(viewer, "Click to change (2 to 4)"))));
+        inv.setItem(SEATS, Items.of(Material.ARMOR_STAND, Theme.TEXT.text(viewer, seats == 2 ? "1v1" : seats == 3 ? "1v1v1" : "1v1v1v1").decoration(TextDecoration.BOLD, true), List.of(Theme.MUTED.text(viewer, "Click to change (2 to 4 players)"))));
+        inv.setItem(MODE, Items.of(bots ? Material.SKELETON_SKULL : Material.PLAYER_HEAD, Theme.TEXT.text(viewer, bots ? "vs bots" : "vs players").decoration(TextDecoration.BOLD, true),
+                List.of(Theme.MUTED.text(viewer, bots ? "Starts right away against house bots" : "Waits for players to join (paid coins)"), Theme.MUTED.text(viewer, "Click to switch"))));
         inv.setItem(ROUNDS, Items.of(Material.CLOCK, Theme.TEXT.text(viewer, rounds + " round" + (rounds == 1 ? "" : "s")).decoration(TextDecoration.BOLD, true),
                 List.of(Theme.MUTED.text(viewer, "Left-click +1, right-click -1 (1 to 10)"))));
-        inv.setItem(CREATE, Items.glow(Items.of(Material.EMERALD_BLOCK, Theme.WIN.text(viewer, busy ? "..." : "CREATE BATTLE").decoration(TextDecoration.BOLD, true), List.of(
-                Theme.MUTED.text(viewer, seats + " seats, " + rounds + " x " + crateName(CratesMenu.KEYS[sel])),
-                Theme.GOLD.text(viewer, "Your seat: " + Fmt.coins(price() * rounds) + " coins (paid coins)"),
-                Theme.MUTED.text(viewer, "Refunded if nobody joins in 10 minutes")))));
+        inv.setItem(CREATE, Items.glow(Items.of(Material.EMERALD_BLOCK, Theme.WIN.text(viewer, busy ? "..." : bots ? "START" : "CREATE BATTLE").decoration(TextDecoration.BOLD, true), List.of(
+                Theme.MUTED.text(viewer, rounds + " x " + crateName(CratesMenu.KEYS[sel]) + " each"),
+                Theme.GOLD.text(viewer, "Costs " + Fmt.coins(price() * rounds) + " coins"),
+                Theme.MUTED.text(viewer, bots ? "Highest total takes every item" : "Refunded if nobody joins in 10 minutes")))));
         inv.setItem(REFRESH, Items.of(Material.SUNFLOWER, Theme.TEXT.text(viewer, "Refresh"), List.of()));
     }
 
@@ -135,7 +137,8 @@ public final class CrateBattleMenu extends Menu {
         }
         if (slot >= RECENT0 && slot < RECENT0 + recentList.size()) { stop(); watch(plugin, viewer, recentList.get(slot - RECENT0), this::reopen); return; }
         switch (slot) {
-            case BACK -> { stop(); new CratesMenu(plugin, viewer, sel).open(); }
+            case BACK -> { stop(); new CratesMenu(plugin, viewer).open(); }
+            case MODE -> { bots = !bots; ding(); redraw(); }
             case CRATE -> { sel = (sel + 1) % 4; ding(); redraw(); }
             case SEATS -> { seats = seats == 4 ? 2 : seats + 1; ding(); redraw(); }
             case ROUNDS -> { rounds = Math.max(1, Math.min(10, rounds + (right ? -1 : 1))); ding(); redraw(); }
@@ -149,6 +152,7 @@ public final class CrateBattleMenu extends Menu {
     private void reopen() { new CrateBattleMenu(plugin, viewer, sel, seats, rounds).open(); }
 
     private void create() {
+        if (bots) { botBattle(); return; }
         busy = true; redraw();
         JsonObject b = new JsonObject();
         b.addProperty("crate", CratesMenu.KEYS[sel]); b.addProperty("seats", seats); b.addProperty("rounds", rounds);
@@ -158,6 +162,30 @@ public final class CrateBattleMenu extends Menu {
             await(plugin, viewer, r.get("id").getAsLong());
             plugin.profiles().refresh(viewer);
             load();
+        }, err -> { busy = false; Theme.send(viewer, Theme.LOSS.text(viewer, err)); redraw(); });
+    }
+
+    /** A battle against house bots: settled at once, then played back. */
+    private void botBattle() {
+        busy = true; redraw();
+        JsonObject b = new JsonObject();
+        b.addProperty("crate", CratesMenu.KEYS[sel]); b.addProperty("seats", seats); b.addProperty("rounds", rounds);
+        final String key = CratesMenu.KEYS[sel];
+        final int rd = rounds, s = seats;
+        plugin.api().then(plugin.api().post(viewer, "/bet/crates/bots", b), r -> {
+            busy = false; stop();
+            JsonArray players = new JsonArray();
+            for (int i = 0; i < s; i++) {
+                JsonObject pl = new JsonObject();
+                pl.addProperty("seat", i); pl.addProperty("bot", i > 0);
+                pl.addProperty("name", i == 0 ? viewer.getName() : "Bot " + i);
+                if (i == 0) pl.addProperty("uuid", viewer.getUniqueId().toString());
+                players.add(pl);
+            }
+            JsonObject result = new JsonObject();
+            for (String k : List.of("pulls", "totals", "winners", "pot", "share")) result.add(k, r.get(k));
+            new CrateBattleView(plugin, viewer, key, players, result, rd,
+                    () -> plugin.afterBet(viewer, "Crates", r.get("wager").getAsLong(), r.get("payout").getAsLong()), this::reopen).start();
         }, err -> { busy = false; Theme.send(viewer, Theme.LOSS.text(viewer, err)); redraw(); });
     }
 

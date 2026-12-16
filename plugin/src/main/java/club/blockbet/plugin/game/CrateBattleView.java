@@ -53,7 +53,7 @@ public final class CrateBattleView extends Menu {
     }
 
     public void start() {
-        Items.frame(inv);
+        CratesMenu.dark(inv);
         for (int s = 0; s < seats; s++) {
             JsonObject pl = players.get(s).getAsJsonObject();
             String name = pl.get("name").isJsonNull() ? "Player" : pl.get("name").getAsString();

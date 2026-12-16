@@ -39,7 +39,8 @@ public final class Screen {
     // palette (as close as the map colours get; old clients get the nearest of their own)
     public static final byte BLACK = c(12, 14, 22), NAVY = c(24, 28, 46), PANEL = c(36, 42, 66), GRID = c(70, 76, 98),
             WHITE = c(240, 240, 240), MUTED = c(150, 156, 176), GOLD = c(250, 196, 40), GREEN = c(70, 200, 90),
-            LIME = c(150, 220, 60), YELLOW = c(240, 220, 70), ORANGE = c(240, 140, 40), RED = c(220, 50, 50), BLUE = c(80, 150, 240);
+            LIME = c(150, 220, 60), YELLOW = c(240, 220, 70), ORANGE = c(240, 140, 40), RED = c(220, 50, 50), BLUE = c(80, 150, 240),
+            CYAN = c(90, 220, 230), PURPLE = c(150, 80, 210), PINK = c(240, 120, 170);
 
     @SuppressWarnings("deprecation")
     private static byte c(int r, int g, int b) { return MapPalette.matchColor(r, g, b); }

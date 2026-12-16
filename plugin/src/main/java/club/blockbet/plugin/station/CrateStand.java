@@ -71,7 +71,7 @@ public final class CrateStand extends Station {
 
     @Override public void click(Player p, Block b, boolean left) {
         int i = crateAt(b);
-        new CratesMenu(plugin, p, i).onPrize(prize -> pop(p, i, prize)).open();
+        new club.blockbet.plugin.game.CasePage(plugin, p, i).onPrize(prize -> pop(p, i, prize)).open();
         p.playSound(p.getLocation(), Sound.BLOCK_CHEST_OPEN, 0.6f, 1.1f);
     }
 

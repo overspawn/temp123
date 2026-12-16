@@ -1,6 +1,6 @@
 import { roll, withMax } from '../fair.js';
 
-// Tumble slots: a 6 x 5 grid, scatter pays. 8 or more of a symbol anywhere on the grid pay; the winning
+// Tumble slots: a 5 x 5 grid, scatter pays. 6 or more of a symbol anywhere on the grid pay; the winning
 // symbols pop, the rest fall down and new ones drop in from the top, and it repeats while something wins.
 // 4+ scatters (nether stars) start 10 free spins; 3+ in free spins add 5 more. In free spins, multiplier
 // orbs can land (see below). A bonus buy starts
@@ -8,26 +8,27 @@ import { roll, withMax } from '../fair.js';
 // MAX_WIN x the bet: a round stops there. In free spins the orbs on a grid that wins add up into a bonus
 // multiplier that stays for the rest of the free spins; every winning free spin is multiplied by it.
 //
-// Return (scripts/slots-sim.js, 4,000,000 spins and 200,000 buys): base game 95.8% (bonus about 1 in 440
-// spins), bonus buy 95.6%. About half of all spins win something.
+// Return (scripts/slots-sim.js, 5,000,000 spins and 250,000 buys): base game 95.2% (bonus about 1 in 270
+// spins), bonus buy 94.7%. About two spins in three win something.
 //
 // Provably fair: every cell comes from roll(server_seed, client_seed, nonce, cursor) with cursor 1, 2, 3...
 // in drop order, so the whole round can be replayed from the seeds.
 
-export const COLS = 6, ROWS = 5, CELLS = COLS * ROWS;
+export const COLS = 5, ROWS = 5, CELLS = COLS * ROWS;
 export const SYMBOLS = ['coal', 'redstone', 'lapis', 'iron', 'gold', 'emerald', 'diamond', 'apple', 'star'];
 export const STAR = 8, ORB = 9;
 // relative weight of each symbol per cell (base game; free spins add orbs, see below)
-export const WEIGHTS = [22, 20, 18, 15, 12, 9, 7, 5, 2.06];
-// pays in hundredths of the bet, for 8-9, 10-11 and 12+ of a symbol (the table's shape, times PAY_SCALE)
-export const PAY_SCALE = 0.882;
+export const WEIGHTS = [18, 16, 15, 13, 12, 10, 9, 7, 2.65];
+// pays in hundredths of the bet, for 6-7, 8-9 and 10+ of a symbol (the table's shape, times PAY_SCALE)
+export const TIERS = [6, 8, 10];
+export const PAY_SCALE = 0.25;
 const SHAPE = [
   [25, 75, 200], [50, 100, 500], [80, 120, 800], [100, 150, 1000],
   [150, 200, 1200], [200, 500, 1500], [250, 1000, 2500], [1000, 2500, 5000],
 ];
 export const PAYS = SHAPE.map((row) => row.map((p) => Math.round(p * PAY_SCALE)));
 export const STAR_PAYS = { 4: 300, 5: 500, 6: 10000 };   // scatters pay once, on the first grid of a spin
-export const ORB_CHANCE = 0.02;                         // per cell, free spins only
+export const ORB_CHANCE = 0.0184;                         // per cell, free spins only
 export const ORBS = [[2, 400], [3, 250], [4, 120], [5, 80], [6, 50], [8, 40], [10, 30], [12, 15], [15, 10], [20, 3], [25, 1], [50, 0.8], [100, 0.2]];
 export const FREE_SPINS = 10, RETRIGGER = 5, MAX_FREE = 50;
 export const MAX_WIN = 1000;                             // x the bet
@@ -69,7 +70,7 @@ function fill(grid, rng, free) {
 
 const copy = (grid) => grid.map((col) => col.map((x) => (typeof x === 'object' ? { ...x } : x)));
 const count = (grid, s) => grid.reduce((a, col) => a + col.filter((x) => sym(x) === s).length, 0);
-const payFor = (s, n) => (n >= 12 ? PAYS[s][2] : n >= 10 ? PAYS[s][1] : n >= 8 ? PAYS[s][0] : 0);
+const payFor = (s, n) => (n >= TIERS[2] ? PAYS[s][2] : n >= TIERS[1] ? PAYS[s][1] : n >= TIERS[0] ? PAYS[s][0] : 0);
 
 /** One spin: drop a grid, tumble until nothing wins. Returns the frames and the win in hundredths of the bet. */
 function spin(rng, free, forceStars = 0) {

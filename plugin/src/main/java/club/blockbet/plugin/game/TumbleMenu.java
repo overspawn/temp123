@@ -27,12 +27,12 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Slots: a 6 x 5 tumble grid. 8+ of a symbol anywhere pays; winners pop, the rest fall, new ones drop in.
+ * Slots: a 5 x 5 tumble grid. 6+ of a symbol anywhere pays; winners pop, the rest fall, new ones drop in.
  * 4+ nether stars start 10 free spins with multiplier orbs that add up for the whole bonus. Bonus buy
  * starts the free spins straight away. The server decides everything first; this only plays it back.
  * Every sound plays to the player alone.
  *
- *   rows 1-5, columns 2-7: the grid      column 1: pay table, free spins, bonus multiplier, spin win, total
+ *   rows 1-5, columns 3-7: the grid      column 1: pay table, free spins, bonus multiplier, spin win, total
  *   column 9: balance, SPIN, BONUS BUY, turbo, last results      row 6: back  [ wager ]  rules
  */
 public final class TumbleMenu extends Menu {
@@ -63,16 +63,16 @@ public final class TumbleMenu extends Menu {
 
     public TumbleMenu(BlockBet plugin, Player p, String prefix, Consumer<JsonObject> onResult) {
         super(p, 6, Theme.ACCENT.text(p, "Slots").decoration(TextDecoration.BOLD, true)
-                .append(Theme.MUTED.text(p, "  ·  8+ anywhere pays, tumbles").decoration(TextDecoration.BOLD, false)));
+                .append(Theme.MUTED.text(p, "  ·  6+ anywhere pays").decoration(TextDecoration.BOLD, false)));
         this.plugin = plugin; this.prefix = prefix; this.onResult = onResult;
         this.wager = new WagerControl(plugin, p, new int[]{46, 47, 48, 49, 50, 51, 52}).reopen(() -> { drawSide(); open(); });
-        Items.frame(inv);
+        CratesMenu.dark(inv);
         idleGrid();
         drawSide();
     }
 
     // ------------------------------------------------------------ drawing
-    private static int slot(int c, int r) { return r * 9 + 1 + c; }
+    private static int slot(int c, int r) { return r * 9 + 2 + c; }
 
     private ItemStack cell(JsonElement e, boolean lit) {
         if (e.isJsonObject()) {
@@ -89,14 +89,14 @@ public final class TumbleMenu extends Menu {
 
     private void idleGrid() {
         java.util.Random rnd = new java.util.Random();
-        for (int c = 0; c < 6; c++) for (int r = 0; r < 5; r++) {
+        for (int c = 0; c < 5; c++) for (int r = 0; r < 5; r++) {
             int i = rnd.nextInt(8);
             inv.setItem(slot(c, r), Items.of(ICONS[i], TONE[i].text(viewer, NAMES[i]), List.of()));
         }
     }
 
     private void showGrid(JsonArray grid, Set<Integer> lit) {
-        for (int c = 0; c < 6; c++) {
+        for (int c = 0; c < 5; c++) {
             JsonArray col = grid.get(c).getAsJsonArray();
             for (int r = 0; r < 5; r++) {
                 JsonElement e = col.get(r);
@@ -107,15 +107,15 @@ public final class TumbleMenu extends Menu {
 
     private void drawSide() {
         inv.setItem(PAYTABLE, Items.of(Material.BOOK, Theme.TEXT.text(viewer, "Pay table (x your bet)").decoration(TextDecoration.BOLD, true), List.of(
-                Theme.MUTED.text(viewer, "8-9 / 10-11 / 12+ of a symbol, anywhere:"),
-                Theme.GOLD.text(viewer, "Golden Apple  8.82 / 22.05 / 44.1"),
-                Theme.ACCENT.text(viewer, "Diamond  2.21 / 8.82 / 22.05"),
-                Theme.WIN.text(viewer, "Emerald  1.76 / 4.41 / 13.23"),
-                Theme.GOLD.text(viewer, "Gold  1.32 / 1.76 / 10.58"),
-                Theme.TEXT.text(viewer, "Iron  0.88 / 1.32 / 8.82"),
-                Theme.ACCENT.text(viewer, "Lapis  0.71 / 1.06 / 7.06"),
-                Theme.LOSS.text(viewer, "Redstone  0.44 / 0.88 / 4.41"),
-                Theme.MUTED.text(viewer, "Coal  0.22 / 0.66 / 1.76"),
+                Theme.MUTED.text(viewer, "6-7 / 8-9 / 10+ of a symbol, anywhere:"),
+                Theme.GOLD.text(viewer, "Golden Apple  2.5 / 6.25 / 12.5"),
+                Theme.ACCENT.text(viewer, "Diamond  0.63 / 2.5 / 6.25"),
+                Theme.WIN.text(viewer, "Emerald  0.5 / 1.25 / 3.75"),
+                Theme.GOLD.text(viewer, "Gold  0.38 / 0.5 / 3"),
+                Theme.TEXT.text(viewer, "Iron  0.25 / 0.38 / 2.5"),
+                Theme.ACCENT.text(viewer, "Lapis  0.2 / 0.3 / 2"),
+                Theme.LOSS.text(viewer, "Redstone  0.13 / 0.25 / 1.25"),
+                Theme.MUTED.text(viewer, "Coal  0.06 / 0.19 / 0.5"),
                 Theme.GOLD.text(viewer, "Nether Star 4/5/6: 3x / 5x / 100x"),
                 Theme.MUTED.text(viewer, "4+ stars: 10 free spins"))));
         inv.setItem(BALANCE, Items.head(viewer, Theme.TEXT.text(viewer, viewer.getName()).decoration(TextDecoration.BOLD, true), List.of(Theme.MUTED.text(viewer, "Balance: ..."))));
@@ -139,7 +139,7 @@ public final class TumbleMenu extends Menu {
         inv.setItem(HISTORY, Items.of(Material.PAPER, Theme.TEXT.text(viewer, "Last results"), lore));
         inv.setItem(BACK, Items.of(Material.ARROW, Theme.TEXT.text(viewer, "Back"), List.of()));
         inv.setItem(RULES, Items.of(Material.MAP, Theme.TEXT.text(viewer, "How it works"), List.of(
-                Theme.MUTED.text(viewer, "8 or more of a symbol anywhere pay."),
+                Theme.MUTED.text(viewer, "6 or more of a symbol anywhere pay."),
                 Theme.MUTED.text(viewer, "Winners pop, the rest fall, new drop in:"),
                 Theme.MUTED.text(viewer, "one spin can win again and again."),
                 Theme.MUTED.text(viewer, "Free spins: orbs on a winning grid add"),
@@ -150,8 +150,8 @@ public final class TumbleMenu extends Menu {
     }
 
     private void counters() {
-        Material bg = inBonus ? Material.PURPLE_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE;
-        for (int r = 0; r < 5; r++) inv.setItem(r * 9 + 7, Items.of(bg, Component.text(" "), List.of()));
+        Material bg = inBonus ? Material.PURPLE_STAINED_GLASS_PANE : Material.BLACK_STAINED_GLASS_PANE;
+        for (int r = 0; r < 5; r++) { inv.setItem(r * 9 + 1, Items.of(bg, Component.text(" "), List.of())); inv.setItem(r * 9 + 7, Items.of(bg, Component.text(" "), List.of())); }
         ItemStack fs = Items.of(Material.NETHER_STAR, Theme.GOLD.text(viewer, inBonus ? spinsLeft + " free spins left" : "Free spins").decoration(TextDecoration.BOLD, true),
                 List.of(Theme.MUTED.text(viewer, "4+ nether stars start 10")));
         if (inBonus) { fs.setAmount(Math.max(1, Math.min(64, spinsLeft))); fs = Items.glow(fs); }
@@ -258,7 +258,7 @@ public final class TumbleMenu extends Menu {
     private void spinSteps(JsonObject s, boolean free) {
         JsonArray frames = s.getAsJsonArray("frames");
         JsonArray first = frames.get(0).getAsJsonObject().getAsJsonArray("grid");
-        for (int c = 0; c < 6; c++) {
+        for (int c = 0; c < 5; c++) {
             final int col = c;
             at(c == 0 ? d(4) : d(2), () -> {
                 JsonArray g = first.get(col).getAsJsonArray();
@@ -284,7 +284,7 @@ public final class TumbleMenu extends Menu {
                 if (p >= 500) sound(Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.4f);
             });
             at(d(8), () -> {     // pop
-                for (int c = 0; c < 6; c++) for (int r = 0; r < 5; r++) {
+                for (int c = 0; c < 5; c++) for (int r = 0; r < 5; r++) {
                     JsonElement e = grid.get(c).getAsJsonArray().get(r);
                     if (!e.isJsonObject() && lit.contains(e.getAsInt())) inv.setItem(slot(c, r), Items.of(Material.WHITE_STAINED_GLASS_PANE, Theme.WIN.text(viewer, "+"), List.of()));
                 }

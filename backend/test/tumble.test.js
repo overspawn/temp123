@@ -14,7 +14,7 @@ test('tumble: grids are 6x5, tumbles remove every winning symbol, replay is dete
     for (const sp of [r.base, ...r.free]) for (let i = 0; i < sp.frames.length; i++) {
       const f = sp.frames[i];
       assert.equal(f.grid.length, T.COLS); for (const col of f.grid) assert.equal(col.length, T.ROWS);
-      for (const w of f.wins) assert.ok(w.count >= 8);
+      for (const w of f.wins) assert.ok(w.count >= T.TIERS[0]);
       if (f.wins.length) { seen++; assert.ok(i + 1 < sp.frames.length, 'a winning grid tumbles'); }
     }
     assert.ok(r.total >= 0 && r.total <= T.MAX_WIN * 100);
