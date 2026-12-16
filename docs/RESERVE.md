@@ -61,10 +61,13 @@ The same adjust command run twice on the same day is refused the second time (du
    TELEGRAM_BOT_TOKEN=<token from BotFather>
    TELEGRAM_ADMIN_IDS=<id1>,<id2>
    ```
-4. Each owner opens a private chat with the bot and sends `/start` (bots can't message you first).
+4. Staff group (optional): make a private group, add the bot, and send `/chatid` there. Put the id it answers
+   (it starts with -100 or -) in `TELEGRAM_STAFF_CHAT=` and restart. Alerts then go to that group, and admins can
+   use the commands there. Without it, each admin opens a private chat with the bot and sends `/start`.
 
-Commands: `/reserve`, `/liabilities`, `/exposure`, `/profit`, `/stats`. The bot answers only those ids, only in
-private chats, and stays silent for anyone else. It only reads the database and shows totals: no player names,
+Commands: `/reserve`, `/liabilities`, `/exposure`, `/profit`, `/stats`, `/chatid`. The bot answers only those ids,
+only in private chats or the staff group, and stays silent for anyone else. Everyone in the staff group sees the
+answers, so keep it to staff. It only reads the database and shows totals: no player names,
 uuids, addresses, transaction hashes, keys or the xpub.
 
 Alerts (checked every minute, repeated at most hourly while they last, plus a "Cleared" message):

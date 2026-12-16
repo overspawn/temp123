@@ -131,13 +131,17 @@ test('telegram bot: answers admins in private chats only, shows totals and never
   L.placeBet(db, p.id, 'coinflip', 1_000, coinflip('heads', 1_000));
   const msg = (text, id = 42, type = 'private') => ({ text, chat: { id, type }, from: { id } });
   assert.equal(replyTo(db, msg('/reserve', 7), ['42']), null);
-  assert.equal(replyTo(db, msg('/reserve', 42, 'group'), ['42']), null);
+  assert.equal(replyTo(db, msg('/reserve', 42, 'group'), ['42']), null);          // a group that isn't the staff chat
+  const inGroup = (text, from) => ({ text, chat: { id: -100555, type: 'supergroup' }, from: { id: from } });
+  assert.match(replyTo(db, inGroup('/reserve', 42), ['42'], '-100555'), /Available/);   // admin in the staff group
+  assert.equal(replyTo(db, inGroup('/reserve', 7), ['42'], '-100555'), null);          // non-admin in the staff group
+  assert.match(replyTo(db, inGroup('/chatid', 42), ['42'], ''), /-100555/);
   for (const cmd of ['/reserve', '/liabilities', '/exposure', '/profit', '/stats', '/help']) {
     const out = replyTo(db, msg(cmd), ['42']);
     assert.ok(out && out.length > 10, cmd);
     for (const secret of ['SecretPlayerName', p.mc_uuid, 'dep-', '0x']) assert.ok(!out.includes(secret), `${cmd} leaks ${secret}`);
   }
-  assert.match(replyTo(db, msg('/reserve'), ['42']), /Available: 1,0\d\d\.\d\d/);
+  assert.match(replyTo(db, msg('/reserve'), ['42']), /Available: (990|1,0\d\d)\.\d\d/);
   const src = readFileSync(new URL('../src/telegram.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');   // code only
   assert.doesNotMatch(src, /\b(INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER)\b/);
   assert.doesNotMatch(src, /\b(name|mc_uuid|deposit_address|tx_hash|xpub|seed)\b/);

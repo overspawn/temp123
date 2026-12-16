@@ -52,6 +52,8 @@ export const config = {
   telegram: {
     token: env.TELEGRAM_BOT_TOKEN ?? '',
     admins: (env.TELEGRAM_ADMIN_IDS ?? '').split(',').map((s) => s.trim()).filter((s) => /^\d+$/.test(s)),
+    // Optional staff group (or channel, alerts only) id, e.g. -1001234567890: the bot answers admins there and posts alerts there.
+    staffChat: (env.TELEGRAM_STAFF_CHAT ?? '').trim(),
     lowReserve: num('ALERT_LOW_RESERVE', 500_000),           // available capital below 5,000 coins
     bigPayout: num('ALERT_BIG_PAYOUT', 100_000),             // one bet winning 1,000+ coins of paid money
     exposureShare: num('ALERT_EXPOSURE_SHARE', 0.25),        // open bets could take 25%+ of available capital

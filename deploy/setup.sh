@@ -102,6 +102,7 @@ WATCHER_START_BLOCK=$START_BLOCK
 # Read-only Telegram bot for the owners (docs/RESERVE.md):
 # TELEGRAM_BOT_TOKEN=
 # TELEGRAM_ADMIN_IDS=
+# TELEGRAM_STAFF_CHAT=
 EOF
   umask 022
   ok "saved $ENV_FILE (only root can read it). Watching deposits from block $START_BLOCK."

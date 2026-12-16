@@ -1,7 +1,8 @@
 // Private, READ-ONLY Telegram bot for the owners: reserve, liabilities, exposure, profit and stats, plus alerts.
 //
-//  - Answers only private chats with Telegram user ids listed in TELEGRAM_ADMIN_IDS; everyone else is ignored
-//    without a reply, so the bot gives nothing away.
+//  - Answers only Telegram user ids listed in TELEGRAM_ADMIN_IDS, in a private chat or in the one staff group set
+//    in TELEGRAM_STAFF_CHAT; everyone else, and every other group, is ignored without a reply.
+//    /chatid (admins only, anywhere) tells you a group's id to put in TELEGRAM_STAFF_CHAT.
 //  - Only reads the database (no INSERT/UPDATE/DELETE in this file; test/reserve.test.js checks).
 //  - Shows totals only: never player names, uuids, deposit addresses, transaction hashes, keys or the xpub.
 //  - Talks to api.telegram.org only; the token is never logged.
@@ -62,13 +63,15 @@ function statsText(db) {
   return lines.join('\n');
 }
 
-const HELP = 'Commands: /reserve /liabilities /exposure /profit /stats';
+const HELP = 'Commands: /reserve /liabilities /exposure /profit /stats /chatid';
 const COMMANDS = { reserve: reserveText, liabilities: liabilitiesText, exposure: exposureText, profit: profitText, stats: statsText };
 
-/** The reply to a message, or null to ignore it (not an admin, not a private chat). */
-export function replyTo(db, msg, admins = config.telegram.admins) {
-  if (!msg?.text || msg.chat?.type !== 'private' || !admins.includes(String(msg.from?.id))) return null;
+/** The reply to a message, or null to ignore it (not an admin, or not a private chat / the staff group). */
+export function replyTo(db, msg, admins = config.telegram.admins, staffChat = config.telegram.staffChat) {
+  if (!msg?.text || !admins.includes(String(msg.from?.id))) return null;
   const cmd = msg.text.trim().split(/[\s@]/)[0].replace(/^\//, '').toLowerCase();
+  if (cmd === 'chatid') return `This chat's id: ${msg.chat?.id}`;
+  if (msg.chat?.type !== 'private' && String(msg.chat?.id) !== staffChat) return null;
   const f = COMMANDS[cmd];
   return f ? f(db) : HELP;
 }
@@ -103,7 +106,7 @@ export function checkAlerts(db, state, now = Date.now(), t = config.telegram) {
 
 // ------------------------------------------------------------------ connection
 
-export function startTelegram(db, { token = config.telegram.token, admins = config.telegram.admins, fetchImpl = fetch, log = console } = {}) {
+export function startTelegram(db, { token = config.telegram.token, admins = config.telegram.admins, staffChat = config.telegram.staffChat, fetchImpl = fetch, log = console } = {}) {
   if (!token) return null;
   if (!admins.length) { log.warn('TELEGRAM_BOT_TOKEN is set but TELEGRAM_ADMIN_IDS is empty: the bot stays off'); return null; }
   const api = async (method, body) => {
@@ -122,7 +125,7 @@ export function startTelegram(db, { token = config.telegram.token, admins = conf
       try {
         for (const u of await api('getUpdates', { offset, timeout: 30, allowed_updates: ['message'] })) {
           offset = u.update_id + 1;
-          const text = (() => { try { return replyTo(db, u.message, admins); } catch (e) { return 'Error: ' + e.message; } })();
+          const text = (() => { try { return replyTo(db, u.message, admins, staffChat); } catch (e) { return 'Error: ' + e.message; } })();
           if (text) await send(u.message.chat.id, text);
         }
       } catch (e) { log.error('telegram:', e.message); await new Promise((r) => setTimeout(r, 5000)); }
@@ -130,7 +133,7 @@ export function startTelegram(db, { token = config.telegram.token, admins = conf
   })();
   const alertState = {};
   const timer = setInterval(() => {
-    try { for (const a of checkAlerts(db, alertState)) for (const id of admins) send(id, a); }
+    try { for (const a of checkAlerts(db, alertState)) for (const id of staffChat ? [staffChat] : admins) send(id, a); }
     catch (e) { log.error('telegram alerts:', e.message); }
   }, 60_000);
   return { stop() { stopped = true; clearInterval(timer); } };
