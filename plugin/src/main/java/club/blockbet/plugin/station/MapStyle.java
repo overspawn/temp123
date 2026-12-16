@@ -138,6 +138,28 @@ public final class MapStyle {
         return plan.size();
     }
 
+    /** Set the wooden trapdoors that the map paste flipped open/closed back to how the original map had them.
+     *  Only where that trapdoor is still there and isn't part of a station. Safe to run again. Returns how many. */
+    public int fixTrapdoors(World w) throws IOException {
+        int n = 0;
+        try (var in = MapStyle.class.getResourceAsStream("/trapdoors.txt")) {
+            if (in == null) throw new IOException("trapdoor list missing from the plugin");
+            for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
+                if (line.isBlank() || line.startsWith("#")) continue;
+                String[] f = line.trim().split(" ");
+                Block b = w.getBlockAt(Integer.parseInt(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2]));
+                if (b.getType() != Material.OAK_TRAPDOOR || plugin.stations().stationAt(b) != null) continue;
+                var want = (org.bukkit.block.data.type.TrapDoor) Bukkit.createBlockData(f[3]);
+                var now = (org.bukkit.block.data.type.TrapDoor) b.getBlockData();
+                if (now.isOpen() == want.isOpen() && now.getFacing() == want.getFacing() && now.getHalf() == want.getHalf()) continue;
+                now.setOpen(want.isOpen()); now.setFacing(want.getFacing()); now.setHalf(want.getHalf()); now.setPowered(false);
+                b.setBlockData(now, false);
+                n++;
+            }
+        }
+        return n;
+    }
+
     /** Put back every block the restyle changed, unless it was changed again since. Returns how many. */
     public int undo(World w) throws IOException {
         if (!applied()) throw new IOException("nothing to undo");

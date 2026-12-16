@@ -74,6 +74,10 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
                     Theme.send(p, Theme.MUTED.text(p, "Rebuilt " + target.id + "."));
                 }
             }
+            case "fixtrapdoors" -> {
+                try { Theme.send(p, Theme.WIN.text(p, "Fixed " + new MapStyle(plugin).fixTrapdoors(p.getWorld()) + " trapdoors.")); }
+                catch (java.io.IOException e) { Theme.send(p, Theme.LOSS.text(p, "Trapdoors: " + e.getMessage() + ".")); }
+            }
             case "restyle" -> {
                 String mode = a.length > 1 ? a[1].toLowerCase() : "preview";
                 MapStyle ms = new MapStyle(plugin);
@@ -114,12 +118,13 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation remove [id]   (nearest if no id)"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation rebuild [id|all]  repairs the blocks (all: every station)"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation restyle [preview|apply|undo]  white-and-gold casino inside"));
+        p.sendMessage(Theme.MUTED.text(p, "  /bbstation fixtrapdoors  opens/closes the map's trapdoors like the original map"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation list"));
     }
 
     @Override
     public List<String> onTabComplete(@NotNull CommandSender s, @NotNull Command c, @NotNull String l, String @NotNull [] a) {
-        if (a.length == 1) return List.of("place", "placeat", "row", "remove", "rebuild", "restyle", "list");
+        if (a.length == 1) return List.of("place", "placeat", "row", "remove", "rebuild", "restyle", "fixtrapdoors", "list");
         if (a.length == 2 && (a[0].equalsIgnoreCase("place") || a[0].equalsIgnoreCase("placeat") || a[0].equalsIgnoreCase("row"))) return Stations.TYPES;
         if (a.length == 2 && a[0].equalsIgnoreCase("restyle")) return List.of("preview", "apply", "undo");
         if (a.length == 3 && a[0].equalsIgnoreCase("row")) return List.of("3", "10");

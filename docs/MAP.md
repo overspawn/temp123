@@ -107,3 +107,9 @@ run `/bbstation rebuild all`.
 inside the walls to polished andesite, and red carpet down the open aisles of the ground floor's main hall. Stations,
 the roof's own blocks and the land around are left alone. Every change is saved in `plugins/BlockBet/restyle-backup.txt`;
 `/bbstation restyle undo` puts the old blocks back (except any that were changed again since).
+
+## Trapdoor repair
+
+Pasting the map flipped 605 wooden trapdoors (mostly ones that should stand open as panels and railings).
+`/bbstation fixtrapdoors` sets each back to its state in the original map, from `plugin/src/main/resources/trapdoors.txt`.
+It only touches a trapdoor that is still there and isn't part of a station, and it is safe to run again.
