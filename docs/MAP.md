@@ -8,7 +8,7 @@ placed. Coordinates are for the map pasted with its corner at 0,0,0, which is ho
 | Where | Stations |
 |---|---|
 | Atrium, ground floor (players stand at y 44) | roulette-1 and roulette-3 (rings at x 307 / 275, z 174-190, entrances facing the doors to the south, 20 seats round each) and nothing else, so the view from the entrance is clear |
-| Front fountain | monument-1: the BlockBet chip (gold, quartz edge, black B on both faces) where the prismarine globe was, 287-296 / 46-56 / 271-272 |
+| Front fountain | monument-1: the BlockBet chip (gold, quartz edge, bold black B on both faces) where the prismarine globe was, 286-297 / 46-58 / 271-272. Place with /bbstation placeat monument monument-1 292 46 272 north |
 | West wing (stand y 45) | plinko-1 (z 171), blackjack-1 (z 180), blackjack-2 (z 196), plinko-2 (z 205); screens face the hall |
 | East wing (stand y 45) | crash-1 (z 171), blackjack-3 (z 180), blackjack-4 (z 196), crash-2 (z 205) |
 | Corner rooms | coinflip-1 (NW), coinflip-2 (NE), coinflip-3 (SW), coinflip-4 (SE) |
