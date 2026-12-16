@@ -71,10 +71,22 @@ public final class Nametags {
         return t;
     }
 
-    public void update(Player p, JsonObject me) {
+    /** Staff ranks replace the VIP tier, in colours no tier uses: Admin dark red, Dealer dark green. */
+    public static Component rankTag(String rank) {
+        return switch (rank) {
+            case "admin" -> Component.text("[Admin] ", NamedTextColor.DARK_RED).decoration(TextDecoration.BOLD, true);
+            case "dealer" -> Component.text("[Dealer] ", NamedTextColor.DARK_GREEN).decoration(TextDecoration.BOLD, true);
+            default -> null;
+        };
+    }
+
+    public void update(Player p, JsonObject me) { update(p, me, null); }
+
+    public void update(Player p, JsonObject me, String rank) {
         Team t = team(p);
         String tier = me.has("tier") ? me.get("tier").getAsString() : "Bronze";
-        t.prefix(Component.text("[" + tier + "] ", tierColour(tier)));
+        Component staff = rank == null ? null : rankTag(rank);
+        t.prefix(staff != null ? staff.append(Component.text("", NamedTextColor.WHITE).decoration(TextDecoration.BOLD, false)) : Component.text("[" + tier + "] ", tierColour(tier)));
         JsonObject s = me.getAsJsonObject("settings");
         String stat = s.get("showStat").getAsString();
         Component suffix = switch (stat) {

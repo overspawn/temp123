@@ -21,9 +21,17 @@ public final class Profiles {
     public void refresh(Player p, Consumer<JsonObject> then) {
         plugin.api().then(plugin.api().get(p, "/me"), me -> {
             cache.put(p.getUniqueId(), me);
-            if (p.isOnline()) plugin.nametags().update(p, me);
+            if (p.isOnline()) plugin.nametags().update(p, me, rank(p));
             then.accept(me);
         }, err -> plugin.getLogger().fine("profile refresh failed for " + p.getName() + ": " + err));
+    }
+
+    /** "admin" (op or the config's admins list), "dealer" (dealer rank), or null. */
+    public String rank(Player p) {
+        String u = p.getUniqueId().toString();
+        if (p.isOp() || plugin.getConfig().getStringList("admins").stream().anyMatch(u::equalsIgnoreCase)) return "admin";
+        if (club.blockbet.plugin.station.LiveBlackjackTable.canHost(plugin, p)) return "dealer";
+        return null;
     }
 
     public void forget(Player p) { cache.remove(p.getUniqueId()); }

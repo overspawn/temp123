@@ -568,6 +568,7 @@ public final class LiveBlackjackTable extends Station {
             plugin.getConfig().set("dealers", list);
             plugin.saveConfig();
             Theme.send(p, Theme.WIN.text(p, args[1] + (sub.equals("add") ? " can now host live blackjack." : " is no longer a dealer.")));
+            if (t != null) plugin.profiles().refresh(t);   // name tag: [Dealer] or back to their VIP tier
             if (t != null && sub.equals("add")) Theme.send(t, Theme.GOLD.text(t, "You're a dealer now: stand at a live blackjack table and type /dealer to host it."));
             if (sub.equals("remove")) { for (Station s : plugin.stations().all()) if (s instanceof LiveBlackjackTable lt && lt.host != null && lt.host.toString().equals(u) && (t == null || !canHost(plugin, t))) lt.stopHosting("your dealer rank was removed"); }
             return;
