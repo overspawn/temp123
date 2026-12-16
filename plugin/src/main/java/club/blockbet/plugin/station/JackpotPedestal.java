@@ -43,7 +43,7 @@ public final class JackpotPedestal extends Station {
         // stepped dais: blackstone with gold trim, a gold top tier, the loot chest in front and a
         // beacon behind it (gold beam when it can see the sky), gilded pillars with lanterns
         for (int x = -3; x <= 3; x++) for (int z = 1; z <= 7; z++)
-            set(x, 0, z, (Math.abs(x) == 3 || z == 1 || z == 7) ? Material.GOLD_BLOCK : Material.POLISHED_BLACKSTONE_BRICKS);
+            set(x, 0, z, (Math.abs(x) == 3 || z == 1 || z == 7) ? Material.GOLD_BLOCK : Material.POLISHED_ANDESITE);
         for (int x = -2; x <= 2; x++) for (int z = 2; z <= 6; z++) set(x, 1, z, Material.GOLD_BLOCK);
         org.bukkit.block.data.type.Chest chest = (org.bukkit.block.data.type.Chest) Material.CHEST.createBlockData();
         chest.setFacing(front()); chest.setType(Type.SINGLE);
@@ -52,8 +52,8 @@ public final class JackpotPedestal extends Station {
         set(0, 3, 5, Material.YELLOW_STAINED_GLASS);
         for (int x : new int[]{-3, 3}) for (int z : new int[]{1, 7}) {
             set(x, 1, z, Material.CHISELED_QUARTZ_BLOCK);
-            set(x, 2, z, Material.GILDED_BLACKSTONE);
-            set(x, 3, z, Material.GILDED_BLACKSTONE);
+            set(x, 2, z, Material.QUARTZ_PILLAR);
+            set(x, 3, z, Material.QUARTZ_PILLAR);
             set(x, 4, z, Material.SEA_LANTERN);
         }
     }

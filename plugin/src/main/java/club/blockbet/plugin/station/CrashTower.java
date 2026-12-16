@@ -46,14 +46,15 @@ public final class CrashTower extends Station {
     }
 
     @Override protected void layout() {
-        for (int x = -3; x <= 3; x++) for (int z = 0; z <= 2; z++) if (z > 0 || Math.abs(x) >= 2) set(x, 0, z, Material.POLISHED_BLACKSTONE_BRICKS);
+        for (int x = -3; x <= 3; x++) for (int z = 0; z <= 2; z++) if (z > 0 || Math.abs(x) >= 2) set(x, 0, z, Material.POLISHED_ANDESITE);
         set(-1, 0, 0, Material.GOLD_BLOCK); set(1, 0, 0, Material.GOLD_BLOCK);
         set(0, 0, 0, Material.EMERALD_BLOCK);
-        screen.layoutWall(Material.BLACK_CONCRETE);
+        screen.layoutWall(Material.BLACK_TERRACOTTA);
         for (int x = -2; x <= 2; x++) for (int y = 1; y <= 3; y++) set(x, y, 1, Material.AIR);
         for (int y = 1; y <= 4; y++) { set(-3, y, 1, Material.QUARTZ_PILLAR); set(3, y, 1, Material.QUARTZ_PILLAR); }
-        for (int x = -2; x <= 2; x++) set(x, 4, 1, x == 0 ? Material.GOLD_BLOCK : Material.QUARTZ_BLOCK);
+        for (int x = -2; x <= 2; x++) set(x, 4, 1, x == 0 ? Material.CHISELED_QUARTZ_BLOCK : Material.QUARTZ_BLOCK);
         set(-3, 5, 1, Material.SEA_LANTERN); set(3, 5, 1, Material.SEA_LANTERN);
+        seat(-1, 0, -1); seat(1, 0, -1);
     }
 
     private JsonObject round() { return state == null || state.get("round").isJsonNull() ? null : state.getAsJsonObject("round"); }

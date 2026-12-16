@@ -41,11 +41,11 @@ public final class LeaderboardWall extends Station {
     }
 
     @Override protected void layout() {
-        for (int x = -3; x <= 3; x++) { set(x, 0, 0, Material.POLISHED_BLACKSTONE_BRICKS); set(x, 0, 1, Material.POLISHED_BLACKSTONE_BRICKS); }
-        screen.layoutWall(Material.BLACK_CONCRETE);
+        for (int x = -3; x <= 3; x++) { set(x, 0, 0, Material.POLISHED_ANDESITE); set(x, 0, 1, Material.POLISHED_ANDESITE); }
+        screen.layoutWall(Material.BLACK_TERRACOTTA);
         for (int x = -2; x <= 2; x++) for (int y = 1; y <= 3; y++) set(x, y, 0, Material.AIR);
         for (int y = 1; y <= 4; y++) { set(-3, y, 0, Material.QUARTZ_PILLAR); set(3, y, 0, Material.QUARTZ_PILLAR); }
-        for (int x = -2; x <= 2; x++) set(x, 4, 0, x == 0 ? Material.GOLD_BLOCK : Material.QUARTZ_BLOCK);
+        for (int x = -2; x <= 2; x++) set(x, 4, 0, x == 0 ? Material.CHISELED_QUARTZ_BLOCK : Material.QUARTZ_BLOCK);
         set(-3, 5, 0, Material.SEA_LANTERN); set(3, 5, 0, Material.SEA_LANTERN);
     }
 

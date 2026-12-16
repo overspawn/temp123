@@ -59,9 +59,11 @@ public final class RouletteTable extends Station {
     }
 
     static String colorOf(int n) { return n == 0 ? "green" : RED.contains(n) ? "red" : "black"; }
-    static Material block(String c) { return c.equals("green") ? Material.EMERALD_BLOCK : c.equals("red") ? Material.RED_CONCRETE : Material.BLACK_CONCRETE; }
+    static Material block(String c) { return c.equals("green") ? Material.EMERALD_BLOCK : c.equals("red") ? Material.RED_WOOL : Material.BLACK_WOOL; }
     static Theme theme(String c) { return c.equals("green") ? Theme.WIN : c.equals("red") ? Theme.LOSS : Theme.TEXT; }
     static String label(String c) { return c.equals("green") ? "Green" : c.equals("red") ? "Red" : "Black"; }
+
+    @Override public Location seatFocus() { return loc(0, 0, C); }
 
     @Override protected void layout() {
         for (int x = -8; x <= 8; x++) for (int y = -8; y <= 8; y++) {
@@ -69,13 +71,19 @@ public final class RouletteTable extends Station {
             if (d < 6.5) set(x, -1, C + y, (x == 0 && y == 0) ? Material.SEA_LANTERN
                     : (Math.abs(x) <= 1 && Math.abs(y) <= 1) ? Material.GOLD_BLOCK
                     : Math.floorMod(x + y, 2) == 0 ? Material.POLISHED_ANDESITE : Material.STONE_BRICKS);
-            else if (d < 7.5) set(x, -1, C + y, Material.POLISHED_BLACKSTONE_BRICKS);
+            else if (d < 7.5) set(x, -1, C + y, Material.QUARTZ_BLOCK);
         }
         for (int i = 0; i < 37; i++) {
             set(RING[i][0], 0, C + RING[i][1], block(colorOf(WHEEL[i])));
             set(RING[i][0], 1, C + RING[i][1], Material.AIR);      // the ball travels on top of the pockets
         }
         for (int x = -1; x <= 1; x++) set(x, -1, C - 7, Material.GOLD_BLOCK);   // entrance
+        // chairs all the way round, just outside the wheel, every third cell, leaving the entrance open
+        List<int[]> ring = new ArrayList<>();
+        for (int x = -10; x <= 10; x++) for (int y = -10; y <= 10; y++)
+            if (Math.abs(Math.hypot(x, y) - 9.0) < 0.5 && !(y < -6 && Math.abs(x) <= 2)) ring.add(new int[]{x, y});
+        ring.sort(java.util.Comparator.comparingDouble(c -> Math.atan2(c[0], c[1])));
+        for (int i = 0; i < ring.size(); i += 3) seat(ring.get(i)[0], 0, C + ring.get(i)[1]);
     }
 
     private void moveBall(int to) {
@@ -100,9 +108,9 @@ public final class RouletteTable extends Station {
             return;
         }
         new BetMenu(plugin, p, "Roulette", List.of(
-                new BetMenu.Option("red", Material.RED_CONCRETE, Theme.LOSS, "Red 2x"),
+                new BetMenu.Option("red", Material.RED_WOOL, Theme.LOSS, "Red 2x"),
                 new BetMenu.Option("green", Material.EMERALD_BLOCK, Theme.WIN, "Green 36x"),
-                new BetMenu.Option("black", Material.BLACK_CONCRETE, Theme.TEXT, "Black 2x")), color, null, "PLACE BET", (pl, c, s, wager) -> {
+                new BetMenu.Option("black", Material.BLACK_WOOL, Theme.TEXT, "Black 2x")), color, null, "PLACE BET", (pl, c, s, wager) -> {
             JsonObject body = new JsonObject();
             body.addProperty("station", id); body.addProperty("color", c); body.addProperty("wager", wager);
             plugin.api().then(plugin.api().post(pl, "/table/roulette/bet", body), r -> {

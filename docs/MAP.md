@@ -7,7 +7,8 @@ placed. Coordinates are for the map pasted with its corner at 0,0,0, which is ho
 
 | Where | Stations |
 |---|---|
-| Atrium, ground floor (players stand at y 44) | roulette-1, -2, -3 (rings at x 307 / 291 / 275, z 174-190) and nothing else, so the view from the entrance is clear |
+| Atrium, ground floor (players stand at y 44) | roulette-1 and roulette-3 (rings at x 307 / 275, z 174-190, entrances facing the doors to the south, 20 seats round each) and nothing else, so the view from the entrance is clear |
+| Front fountain | monument-1: the BlockBet chip (gold, quartz edge, black B on both faces) where the prismarine globe was, 287-296 / 46-56 / 271-272 |
 | West wing (stand y 45) | plinko-1 (z 171), blackjack-1 (z 180), blackjack-2 (z 196), plinko-2 (z 205); screens face the hall |
 | East wing (stand y 45) | crash-1 (z 171), blackjack-3 (z 180), blackjack-4 (z 196), crash-2 (z 205) |
 | Corner rooms | coinflip-1 (NW), coinflip-2 (NE), coinflip-3 (SW), coinflip-4 (SE) |
@@ -90,3 +91,11 @@ Get `blockbet-casino-map-v4.zip`. Stop Minecraft, replace `/opt/mc/casino` with 
 `plugins/BlockBet/stations.yml` into `/opt/mc/plugins/BlockBet/`, `chown -R blockbet:blockbet` both, start.
 The screens' maps live inside the world (`casino/data/minecraft/maps`) and their ids are in `stations.yml`, so
 copy both together. `server.properties` needs `level-name=casino` and the void flat generator settings.
+
+## Look and seats (layout v5)
+
+Every station is built from blocks that exist in Minecraft 1.8 (quartz, polished andesite/diorite, black stained clay,
+wool, gold, sea lanterns), so 1.8 clients see the same thing as new ones. Games have quartz slab chairs in front
+(blackjack 3, coinflip 2, crash 2, the rest 1, roulette 20 round the wheel): right-click to sit, sneak to stand.
+Chairs are only placed on empty air, never over the map's own blocks. After an update that changes the builds,
+run `/bbstation rebuild all`.

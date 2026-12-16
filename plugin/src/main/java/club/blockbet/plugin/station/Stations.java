@@ -37,7 +37,7 @@ import org.bukkit.inventory.EquipmentSlot;
 
 /** All physical stations: saved in stations.yml, protected from griefing, ticked while players are near. */
 public final class Stations implements Listener {
-    public static final List<String> TYPES = List.of("coinflip", "roulette", "crash", "mines", "jackpot", "plinko", "blackjack", "leaderboard", "slots", "dice", "limbo", "keno", "horses");
+    public static final List<String> TYPES = List.of("coinflip", "roulette", "crash", "mines", "jackpot", "plinko", "blackjack", "leaderboard", "slots", "dice", "limbo", "keno", "horses", "monument");
     private final BlockBet plugin;
     private final File file;
     private final Map<String, Station> byId = new LinkedHashMap<>();
@@ -69,6 +69,7 @@ public final class Stations implements Listener {
             case "limbo" -> new LimboStation(plugin, id, origin, facing);
             case "keno" -> new KenoStation(plugin, id, origin, facing);
             case "horses" -> new HorseBooth(plugin, id, origin, facing);
+            case "monument" -> new Monument(plugin, id, origin, facing);
             default -> throw new IllegalArgumentException("unknown station type " + type);
         };
     }
@@ -180,7 +181,15 @@ public final class Stations implements Listener {
         }
     }
 
-    public void shutdown() { byId.values().forEach(Station::removeHolos); }
+    public void shutdown() { byId.values().forEach(Station::removeHolos); seats.clear(); }
+
+    // ------------------------------------------------------------ chairs
+    private final Seats seats = new Seats();
+    @EventHandler public void onDismount(org.bukkit.event.entity.EntityDismountEvent e) {
+        if (e.getEntity() instanceof Player p && seats.isSeatStand(e.getDismounted()))
+            plugin.getServer().getScheduler().runTask(plugin, () -> seats.left(p, true));
+    }
+    @EventHandler public void onQuitSeat(org.bukkit.event.player.PlayerQuitEvent e) { seats.left(e.getPlayer(), false); }
 
     // ------------------------------------------------------------ protection + clicks
     @EventHandler(priority = EventPriority.HIGH)
@@ -189,6 +198,10 @@ public final class Stations implements Listener {
         Station s = at(e.getClickedBlock());
         if (s == null) return;
         e.setCancelled(true); // no chest GUIs, no hoppers, no buttons: the station handles it
+        if (s.isSeat(e.getClickedBlock())) {
+            if (e.getAction() == Action.RIGHT_CLICK_BLOCK && !e.getPlayer().isSneaking()) seats.sit(e.getPlayer(), e.getClickedBlock(), s.seatFocus());
+            return;
+        }
         if (e.getAction() != Action.RIGHT_CLICK_BLOCK && e.getAction() != Action.LEFT_CLICK_BLOCK) return;
         long key = e.getPlayer().getUniqueId().getMostSignificantBits() ^ e.getClickedBlock().getBlockKey();
         long now = System.currentTimeMillis();

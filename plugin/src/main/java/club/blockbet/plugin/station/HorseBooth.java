@@ -59,13 +59,14 @@ public final class HorseBooth extends Station {
 
     @Override protected void layout() {
         set(0, 0, 0, Material.EMERALD_BLOCK);
-        set(-1, 0, 0, Material.POLISHED_BLACKSTONE_BRICKS); set(1, 0, 0, Material.POLISHED_BLACKSTONE_BRICKS);
-        for (int x = -2; x <= 2; x++) { set(x, 0, 1, Material.POLISHED_BLACKSTONE_BRICKS); set(x, 0, 2, Material.POLISHED_BLACKSTONE_BRICKS); }
-        screen.layoutWall(Material.BLACK_CONCRETE);
+        set(-1, 0, 0, Material.POLISHED_ANDESITE); set(1, 0, 0, Material.POLISHED_ANDESITE);
+        for (int x = -2; x <= 2; x++) { set(x, 0, 1, Material.POLISHED_ANDESITE); set(x, 0, 2, Material.POLISHED_ANDESITE); }
+        screen.layoutWall(Material.BLACK_TERRACOTTA);
         for (int x = -1; x <= 1; x++) for (int y = 1; y <= 2; y++) set(x, y, 1, Material.AIR);
-        for (int y = 1; y <= 3; y++) { set(-2, y, 1, Material.DARK_OAK_LOG); set(2, y, 1, Material.DARK_OAK_LOG); }
-        for (int x = -1; x <= 1; x++) set(x, 3, 1, x == 0 ? Material.GOLD_BLOCK : Material.SPRUCE_PLANKS);
-        set(-2, 4, 1, Material.LANTERN); set(2, 4, 1, Material.LANTERN);
+        for (int y = 1; y <= 3; y++) { set(-2, y, 1, Material.QUARTZ_PILLAR); set(2, y, 1, Material.QUARTZ_PILLAR); }
+        for (int x = -1; x <= 1; x++) set(x, 3, 1, x == 0 ? Material.CHISELED_QUARTZ_BLOCK : Material.QUARTZ_BLOCK);
+        set(-2, 4, 1, Material.SEA_LANTERN); set(2, 4, 1, Material.SEA_LANTERN);
+        seat(0, 0, -1);
     }
 
     // ------------------------------------------------------------ track

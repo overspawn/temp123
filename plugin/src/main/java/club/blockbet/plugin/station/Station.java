@@ -56,8 +56,24 @@ public abstract class Station {
     /** Declare every block of the build with set(); called to build, and on load to rebuild the footprint. */
     protected abstract void layout();
 
-    public final void build() { placing = true; footprint.clear(); layout(); placing = false; }
-    public final void loadFootprint() { placing = false; footprint.clear(); layout(); }
+    public final void build() { placing = true; footprint.clear(); seats.clear(); layout(); placing = false; }
+    public final void loadFootprint() { placing = false; footprint.clear(); seats.clear(); layout(); }
+
+    private final java.util.Set<Long> seats = new java.util.HashSet<>();
+
+    /** A chair: a bottom quartz slab players can sit on. Only placed where the block is air, so it never replaces
+     *  the map's own blocks; once placed it belongs to the station like any other block. */
+    protected void seat(int x, int y, int z) {
+        Block b = at(x, y, z);
+        if (placing && b.getType() == Material.AIR) b.setType(Material.QUARTZ_SLAB, false);
+        if (b.getType() == Material.QUARTZ_SLAB && b.getBlockData() instanceof org.bukkit.block.data.type.Slab s
+                && s.getType() == org.bukkit.block.data.type.Slab.Type.BOTTOM) { footprint.add(b.getBlockKey()); seats.add(b.getBlockKey()); }
+    }
+
+    /** Where seated players look. */
+    public Location seatFocus() { return center(); }
+
+    public boolean isSeat(Block b) { return b.getWorld().equals(world) && seats.contains(b.getBlockKey()); }
 
     public Block at(int x, int y, int z) {
         return world.getBlockAt(ox + right.getBlockX() * x + fwd.getBlockX() * z, oy + y, oz + right.getBlockZ() * x + fwd.getBlockZ() * z);

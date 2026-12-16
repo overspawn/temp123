@@ -53,6 +53,7 @@ public final class MinesBoard extends Station {
             set(x, y, 2, m);
         }
         set(-3, 7, 2, Material.SEA_LANTERN); set(3, 7, 2, Material.SEA_LANTERN);
+        seat(0, 0, -1);
         for (int x = -3; x <= 3; x++) set(x, -1, 1, x == 0 ? Material.SEA_LANTERN : Material.POLISHED_ANDESITE);
     }
 

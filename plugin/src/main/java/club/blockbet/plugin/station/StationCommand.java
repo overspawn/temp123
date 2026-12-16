@@ -48,6 +48,11 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
                         .append(Theme.ACCENT.text(p, String.join(", ", ids))));
             }
             case "remove", "rebuild" -> {
+                if (sub.equals("rebuild") && a.length > 1 && a[1].equalsIgnoreCase("all")) {
+                    for (Station each : st.all()) each.build();
+                    Theme.send(p, Theme.MUTED.text(p, "Rebuilt all " + st.all().size() + " stations."));
+                    return true;
+                }
                 Station target = a.length > 1 ? st.get(a[1].toLowerCase()) : st.nearest(p, 12);
                 if (target == null) { Theme.send(p, Theme.LOSS.text(p, a.length > 1 ? "No station called " + a[1] + "." : "No station within 12 blocks.")); return true; }
                 if (sub.equals("remove")) {
@@ -77,7 +82,7 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation place <coinflip|roulette|crash|mines|jackpot|plinko> [id]  builds it in front of you"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation row <type> <count>  builds a row of them, going to your right"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation remove [id]   (nearest if no id)"));
-        p.sendMessage(Theme.MUTED.text(p, "  /bbstation rebuild [id]  repairs the blocks"));
+        p.sendMessage(Theme.MUTED.text(p, "  /bbstation rebuild [id|all]  repairs the blocks (all: every station)"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation list"));
     }
 

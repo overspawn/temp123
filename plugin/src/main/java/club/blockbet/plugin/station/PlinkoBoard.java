@@ -29,7 +29,7 @@ import org.bukkit.entity.Player;
  */
 public final class PlinkoBoard extends Station {
     private static final int[] PED_X = {-2, 0, 2};
-    private static final Material[] PED = {Material.LIME_CONCRETE, Material.YELLOW_CONCRETE, Material.RED_CONCRETE};
+    private static final Material[] PED = {Material.LIME_WOOL, Material.YELLOW_WOOL, Material.RED_WOOL};
     private static final long STEP_MS = 140;
     // screen geometry (pixels)
     private static final int CX = 320, TOP = 64, DY = 21, DX = 36, ROWS = 16, BIN_Y = 418, BIN_H = 26;
@@ -52,14 +52,15 @@ public final class PlinkoBoard extends Station {
     }
 
     @Override protected void layout() {
-        for (int x = -3; x <= 3; x++) for (int z = 0; z <= 2; z++) if (z > 0 || Math.abs(x) == 3) set(x, 0, z, Material.POLISHED_BLACKSTONE_BRICKS);
-        screen.layoutWall(Material.BLACK_CONCRETE);
+        for (int x = -3; x <= 3; x++) for (int z = 0; z <= 2; z++) if (z > 0 || Math.abs(x) == 3) set(x, 0, z, Material.POLISHED_ANDESITE);
+        screen.layoutWall(Material.BLACK_TERRACOTTA);
         for (int x = -2; x <= 2; x++) for (int y = 1; y <= 4; y++) set(x, y, 1, Material.AIR);
         for (int y = 1; y <= 5; y++) { set(-3, y, 1, Material.QUARTZ_PILLAR); set(3, y, 1, Material.QUARTZ_PILLAR); }
-        for (int x = -2; x <= 2; x++) set(x, 5, 1, x == 0 ? Material.GOLD_BLOCK : Material.QUARTZ_BLOCK);
+        for (int x = -2; x <= 2; x++) set(x, 5, 1, x == 0 ? Material.CHISELED_QUARTZ_BLOCK : Material.QUARTZ_BLOCK);
         set(-3, 6, 1, Material.SEA_LANTERN); set(3, 6, 1, Material.SEA_LANTERN);
+        seat(0, 0, -1);
         for (int i = 0; i < 3; i++) set(PED_X[i], 0, 0, PED[i]);
-        set(-1, 0, 0, Material.POLISHED_BLACKSTONE_BRICKS); set(1, 0, 0, Material.POLISHED_BLACKSTONE_BRICKS);
+        set(-1, 0, 0, Material.POLISHED_ANDESITE); set(1, 0, 0, Material.POLISHED_ANDESITE);
     }
 
     // ------------------------------------------------------------ play

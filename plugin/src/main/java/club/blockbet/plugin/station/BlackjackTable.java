@@ -28,7 +28,7 @@ import org.bukkit.entity.Player;
  */
 public final class BlackjackTable extends Station {
     private static final int[] BTN_X = {-2, -1, 0, 1, 2};
-    private static final Material[] BTN = {Material.LIME_CONCRETE, Material.RED_CONCRETE, Material.EMERALD_BLOCK, Material.GOLD_BLOCK, Material.DIAMOND_BLOCK};
+    private static final Material[] BTN = {Material.LIME_WOOL, Material.RED_WOOL, Material.EMERALD_BLOCK, Material.GOLD_BLOCK, Material.DIAMOND_BLOCK};
     private static final String[] ACTION = {"hit", "stand", null, "double", "split"};
 
     private final Screen screen;
@@ -46,13 +46,14 @@ public final class BlackjackTable extends Station {
 
     @Override protected void layout() {
         for (int i = 0; i < 5; i++) set(BTN_X[i], 0, 0, BTN[i]);
-        set(-3, 0, 0, Material.POLISHED_BLACKSTONE_BRICKS); set(3, 0, 0, Material.POLISHED_BLACKSTONE_BRICKS);
-        for (int x = -3; x <= 3; x++) { set(x, 0, 1, Material.GREEN_WOOL); set(x, 0, 2, Material.POLISHED_BLACKSTONE_BRICKS); set(x, 0, 3, Material.POLISHED_BLACKSTONE_BRICKS); }
-        screen.layoutWall(Material.BLACK_CONCRETE);
+        set(-3, 0, 0, Material.POLISHED_ANDESITE); set(3, 0, 0, Material.POLISHED_ANDESITE);
+        for (int x = -3; x <= 3; x++) { set(x, 0, 1, Material.GREEN_WOOL); set(x, 0, 2, Material.POLISHED_ANDESITE); set(x, 0, 3, Material.POLISHED_ANDESITE); }
+        screen.layoutWall(Material.BLACK_TERRACOTTA);
         for (int x = -2; x <= 2; x++) for (int y = 1; y <= 2; y++) set(x, y, 2, Material.AIR);
         for (int y = 1; y <= 3; y++) { set(-3, y, 2, Material.QUARTZ_PILLAR); set(3, y, 2, Material.QUARTZ_PILLAR); }
-        for (int x = -2; x <= 2; x++) set(x, 3, 2, x == 0 ? Material.GOLD_BLOCK : Material.QUARTZ_BLOCK);
+        for (int x = -2; x <= 2; x++) set(x, 3, 2, x == 0 ? Material.CHISELED_QUARTZ_BLOCK : Material.QUARTZ_BLOCK);
         set(-3, 4, 2, Material.SEA_LANTERN); set(3, 4, 2, Material.SEA_LANTERN);
+        seat(-2, 0, 0); seat(0, 0, 0); seat(2, 0, 0);
     }
 
     // ------------------------------------------------------------ play

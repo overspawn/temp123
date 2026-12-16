@@ -42,14 +42,15 @@ public final class CoinflipTable extends Station {
 
     @Override protected void layout() {
         for (int x = -5; x <= 5; x++) for (int z = 1; z <= 4; z++)
-            set(x, 0, z, (Math.abs(x) == 5 || z == 4) ? Material.GOLD_BLOCK : (x + z) % 2 == 0 ? Material.QUARTZ_BLOCK : Material.SMOOTH_QUARTZ);
+            set(x, 0, z, (Math.abs(x) == 5 || z == 4) ? Material.GOLD_BLOCK : (x + z) % 2 == 0 ? Material.QUARTZ_BLOCK : Material.POLISHED_DIORITE);
         // podiums: gold side on the left, iron side on the right
         set(-4, 1, 1, Material.GOLD_BLOCK); set(-4, 2, 1, Material.GOLD_BLOCK);
         set(4, 1, 1, Material.IRON_BLOCK); set(4, 2, 1, Material.IRON_BLOCK);
         // arch around the coin
         for (int y = 1; y <= 5; y++) { set(-3, y, Z, Material.QUARTZ_PILLAR); set(3, y, Z, Material.QUARTZ_PILLAR); }
-        for (int x = -3; x <= 3; x++) set(x, 6, Z, x == 0 ? Material.GOLD_BLOCK : Material.QUARTZ_BLOCK);
+        for (int x = -3; x <= 3; x++) set(x, 6, Z, x == 0 ? Material.CHISELED_QUARTZ_BLOCK : Material.QUARTZ_BLOCK);
         set(-3, 7, Z, Material.SEA_LANTERN); set(3, 7, Z, Material.SEA_LANTERN);
+        seat(-4, 0, 0); seat(4, 0, 0);
         set(0, 1, Z, Material.OBSIDIAN);
         for (int x = -1; x <= 1; x++) for (int y = 2; y <= 4; y++) set(x, y, Z, Material.GOLD_BLOCK);
     }
@@ -61,7 +62,7 @@ public final class CoinflipTable extends Station {
             Material m = switch (ph) {
                 case 0 -> Material.GOLD_BLOCK;
                 case 2 -> Material.IRON_BLOCK;
-                default -> x == 0 ? Material.SMOOTH_STONE : Material.AIR;
+                default -> x == 0 ? Material.STONE : Material.AIR;
             };
             paint(x, y, Z, m);
         }
