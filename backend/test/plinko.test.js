@@ -60,3 +60,21 @@ test('payouts use exact integer math (0.29x of 100 is 29, not 28)', async () => 
   for (let w = 10; w <= 5000; w += 7) for (const m of [0.19, 0.29, 0.48, 1.07, 1.15, 1.36, 2.91, 8.73, 39.8, 970])
     assert.equal(payoutAt(w, m), Math.floor((w * Math.round(m * 100)) / 100));
 });
+
+test('multi-ball plinko: each ball is its own bet, stops cleanly when the balance runs out', async () => {
+  const { HANDLERS } = await import('../src/server.js');
+  const { openDb } = await import('../src/db.js');
+  const L = await import('../src/ledger.js');
+  const { config } = await import('../src/config.js');
+  const db = openDb();
+  const u = L.getOrCreateUser(db, 'multi-1', 'Multi');
+  L.attest(db, u.id, config.termsVersion);
+  L.tx(db, () => L.credit(db, u.id, 350, 350, 'bonus', 'promo'));
+  const r = HANDLERS['POST /bet/plinko/multi'](db, L.userById ? L.userById(db, u.id) : db.prepare('SELECT * FROM users WHERE id = ?').get(u.id), { risk: 'low', wager: 100, count: 10 });
+  assert.ok(r.balls.length >= 3);
+  const nonces = r.balls.map((b) => b.nonce);
+  assert.equal(new Set(nonces).size, nonces.length);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM bets WHERE user_id = ? AND game = 'plinko'").get(u.id).n, r.balls.length);
+  if (r.balls.length < 10) assert.match(r.error, /insufficient/);
+  assert.throws(() => HANDLERS['POST /bet/plinko/multi'](db, db.prepare('SELECT * FROM users WHERE id = ?').get(u.id), { risk: 'low', wager: 100, count: 11 }), /1 to 10/);
+});
