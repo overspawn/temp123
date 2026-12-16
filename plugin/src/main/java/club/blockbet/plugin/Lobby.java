@@ -59,10 +59,10 @@ public final class Lobby implements Listener {
     /** Hotbar slot -> item, command on right-click, command on shift + right-click. */
     private record Shortcut(int slot, Material item, String name, NamedTextColor colour, String cmd, String shiftCmd, String hint) {}
     private static final List<Shortcut> HOTBAR = List.of(
-            new Shortcut(0, Material.EMERALD, "Casino", NamedTextColor.GREEN, "casino", "casino", "Right-click: every game"),
+            new Shortcut(4, Material.EMERALD, "Casino", NamedTextColor.GREEN, "casino", "casino", "Right-click: every game"),
             new Shortcut(2, Material.GOLD_INGOT, "Balance", NamedTextColor.GOLD, "balance", "deposit", "Right-click: balance  ·  Shift + right-click: deposit"),
             new Shortcut(6, Material.BOOK, "Leaderboards", NamedTextColor.AQUA, "leaderboard", "leaderboard", "Right-click: top players"),
-            new Shortcut(8, Material.NETHER_STAR, "Rewards", NamedTextColor.LIGHT_PURPLE, "rewards", "settings", "Right-click: rewards & VIP  ·  Shift + right-click: settings"));
+            new Shortcut(0, Material.NETHER_STAR, "Rewards", NamedTextColor.LIGHT_PURPLE, "rewards", "settings", "Right-click: rewards & VIP  ·  Shift + right-click: settings"));
 
     public Lobby(BlockBet plugin) {
         this.plugin = plugin;
@@ -82,6 +82,7 @@ public final class Lobby implements Listener {
         m.displayName(Component.text(s.name(), s.colour()).decoration(TextDecoration.BOLD, true).decoration(TextDecoration.ITALIC, false));
         m.lore(List.of(Component.text(s.hint(), NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)));
         m.getPersistentDataContainer().set(key, PersistentDataType.STRING, s.name());
+        if (s.slot() == CASINO_SLOT) m.setEnchantmentGlintOverride(true);
         it.setItemMeta(m);
         return it;
     }
@@ -94,12 +95,19 @@ public final class Lobby implements Listener {
         return null;
     }
 
-    /** Players who can't build carry only the shortcuts. */
+    private static final int CASINO_SLOT = 4;
+
+    /** Players who can't build carry only the shortcuts. Builders keep their items and just get the casino item in the middle slot if it's free. */
     public void giveHotbar(Player p) {
-        if (!locked(p)) return;
+        if (!on()) return;
+        if (!locked(p)) {
+            ItemStack mid = p.getInventory().getItem(CASINO_SLOT);
+            if (mid == null || mid.getType().isAir()) p.getInventory().setItem(CASINO_SLOT, item(HOTBAR.get(0)));
+            return;
+        }
         p.getInventory().clear();
         for (Shortcut s : HOTBAR) p.getInventory().setItem(s.slot(), item(s));
-        p.getInventory().setHeldItemSlot(0);
+        p.getInventory().setHeldItemSlot(CASINO_SLOT);
     }
 
     private void refill(Player p) {
