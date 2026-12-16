@@ -16,6 +16,11 @@ export const config = {
   // TEST_SERVER=1 marks a test server: scripts/testcoins.js may give free coins, and the backend accepts a
   // database that has them. Never set it on the live server.
   testServer: env.TEST_SERVER === '1',
+  // Staff accounts (Minecraft UUIDs, comma separated): advertising and testing. They only ever hold staff coins
+  // (promo coins, which the reserve never counts): scripts/staff.js reset sets each to STAFF_BALANCE and removes
+  // any paid coins, and they can't receive tips, rakeback, race prizes or referral earnings.
+  staff: new Set((env.STAFF_UUIDS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)),
+  staffBalance: num('STAFF_BALANCE', 50_000),   // units: 500.00 coins
   price: {
     // Chainlink ETH/USD aggregator on Ethereum mainnet (8 decimals).
     feed: env.CHAINLINK_ETH_USD ?? '0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419',

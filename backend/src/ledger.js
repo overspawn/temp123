@@ -25,6 +25,8 @@ const userById = (db, id) => db.prepare('SELECT * FROM users WHERE id = ?').get(
 // Every ledger row records its promo part, so SUM(ledger.promo) = promo_balance for every user.
 
 export const paidBalance = (u) => u.balance - u.promo_balance;
+/** Staff accounts (STAFF_UUIDS) hold staff coins only and never earn anything with real value. */
+export const isStaff = (u) => !!u && config.staff.has(String(u.mc_uuid).toLowerCase());
 // Paid coins that can be tipped right now (claimed rakeback has to be wagered first).
 export const tippable = (u) => Math.max(0, u.balance - u.promo_balance - (u.tip_lock ?? 0));
 export const promoShare = (payout, wager, promo) => (wager > 0 && promo > 0 ? Math.floor(payout * promo / wager) : 0);
@@ -176,10 +178,10 @@ export function recordBet(db, u, game, wager, payout, result, nonce, seedHash, c
   const wageredBefore = db.prepare('SELECT COALESCE(SUM(wager),0) w FROM bets WHERE user_id = ?').get(u.id).w - wager;
   const rate = tierFor(wageredBefore).rakeback;
   const milli = Math.floor(wager * (config.edge[game] ?? config.houseEdge) * rate * 1000);
-  if (milli > 0) db.prepare('UPDATE users SET rakeback_milli = rakeback_milli + ? WHERE id = ?').run(milli, u.id);
+  if (milli > 0 && !isStaff(u)) db.prepare('UPDATE users SET rakeback_milli = rakeback_milli + ? WHERE id = ?').run(milli, u.id);
   // Stake-style referrals: the referrer earns a share of the house edge on this player's paid wagers.
   const ref = db.prepare('SELECT referrer_id FROM users WHERE id = ?').get(u.id).referrer_id;
-  if (ref) {
+  if (ref && !isStaff(db.prepare('SELECT mc_uuid FROM users WHERE id = ?').get(ref))) {
     const rm = Math.floor((wager - promo) * (config.edge[game] ?? config.houseEdge) * config.referral.share * 1000);
     if (rm > 0) db.prepare('UPDATE users SET ref_milli = ref_milli + ?, ref_earned_milli = ref_earned_milli + ? WHERE id = ?').run(rm, rm, ref);
   }

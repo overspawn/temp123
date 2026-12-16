@@ -35,9 +35,9 @@ test('admin functions never write to the database', () => {
 
 test('balances only change through deposits, games and rule-based bonuses', () => {
   // Every place in the code that adds to a balance must be one of the known, rule-based paths.
-  const files = ['ledger.js', 'games/crash.js', 'games/mines.js', 'games/jackpot.js', 'games/roulette.js', 'games/coinflip.js', 'games/plinko.js', 'games/table.js', 'server.js', 'watcher.js', 'admin.js', 'leaderboard.js', 'testcoins.js', 'tips.js', 'promo.js'];
+  const files = ['ledger.js', 'games/crash.js', 'games/mines.js', 'games/jackpot.js', 'games/roulette.js', 'games/coinflip.js', 'games/plinko.js', 'games/table.js', 'server.js', 'watcher.js', 'admin.js', 'leaderboard.js', 'testcoins.js', 'tips.js', 'promo.js', 'staff.js'];
   // Table games: settleTableBet pays a finished bet by the game's rules; refundTableBet returns an unanswered coinflip challenge.
-  const allowed = ['creditDeposit', 'placeBet', 'settleRound', 'claimDaily', 'claimRakeback', 'settleJackpotRound', 'settleTableBet', 'refundTableBet', 'grantTestCoins', 'credit', 'tip'];
+  const allowed = ['creditDeposit', 'placeBet', 'settleRound', 'claimDaily', 'claimRakeback', 'settleJackpotRound', 'settleTableBet', 'refundTableBet', 'grantTestCoins', 'credit', 'tip', 'resetStaff'];
   for (const f of files) {
     const src = readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
     const lines = src.split('\n');
@@ -51,7 +51,7 @@ test('balances only change through deposits, games and rule-based bonuses', () =
   }
 });
 
-test('ledger only allows deposit, bet, win, bonus, refund and tip', () => {
+test('ledger only allows deposit, bet, win, bonus, refund, tip and staff (staff resets, scripts/staff.js only)', () => {
   const db = openDb();
   const u = L.getOrCreateUser(db, 'x');
   for (const kind of ['withdrawal', 'transfer', 'sell', 'adjustment', 'admin'])

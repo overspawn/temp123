@@ -4,7 +4,7 @@
 //  - Race prizes and referral earnings are real coins, tip-locked until wagered (like rakeback).
 //  - Rain: a small amount of promo coins split between depositors who chatted recently, at most once per interval.
 import { config } from './config.js';
-import { tx, credit, assertCanPlay, stats } from './ledger.js';
+import { tx, credit, assertCanPlay, stats, isStaff } from './ledger.js';
 
 const DAY = 86_400_000;
 const sqlTime = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
@@ -17,10 +17,11 @@ export function weekStart(now = Date.now()) {
 }
 
 function standings(db, start) {
-  const rows = db.prepare(`SELECT b.user_id id, u.name, u.private_wagered priv, SUM(b.wager - b.promo) w
+  const rows = db.prepare(`SELECT b.user_id id, u.name, u.mc_uuid, u.private_wagered priv, SUM(b.wager - b.promo) w
     FROM bets b JOIN users u ON u.id = b.user_id
     WHERE b.created_at >= ? AND b.created_at < ? AND u.locked_at IS NULL
-    GROUP BY b.user_id HAVING w > 0 ORDER BY w DESC, b.user_id`).all(sqlTime(start), sqlTime(start + 7 * DAY));
+    GROUP BY b.user_id HAVING w > 0 ORDER BY w DESC, b.user_id`).all(sqlTime(start), sqlTime(start + 7 * DAY))
+    .filter((r) => !isStaff(r));   // staff never win race prizes
   const total = rows.reduce((a, r) => a + r.w, 0);
   return { rows, pool: Math.floor(total * config.race.poolShare) };
 }

@@ -52,6 +52,27 @@ cd /opt/blockbet/backend && sudo -u blockbet node --experimental-sqlite scripts/
 
 The same adjust command run twice on the same day is refused the second time (duplicate protection).
 
+## Staff accounts (advertising, testing)
+
+Staff accounts never hold ETH-backed coins, so they have no effect on the reserve. List their Minecraft UUIDs in
+`/etc/blockbet/backend.env` and restart the backend:
+
+```
+STAFF_UUIDS=uuid-one,uuid-two
+```
+
+Then reset them to 500 staff coins each (any time, as often as you like):
+
+```
+cd /opt/blockbet/backend && sudo -u blockbet node --experimental-sqlite scripts/staff.js reset
+```
+
+Staff coins are promo coins: house games only, winnings stay staff coins, and the reserve never counts them. A reset
+removes any paid coins and unclaimed rakeback or referral earnings the account held. Staff can't send or receive tips
+and never get rakeback, race prizes or referral earnings. An account that has deposited ETH is refused (its coins are
+real). The reset only runs from the server, so a hacked admin Minecraft account can't use it. `scripts/staff.js list`
+shows each staff account's balance. If a staff account ever holds paid coins, the books check and the Telegram bot flag it.
+
 ## Telegram bot
 
 1. In Telegram, message @BotFather, send `/newbot`, and copy the token it gives you.

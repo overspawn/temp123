@@ -1,7 +1,7 @@
 // Tips between players. Paid coins only (never promo coins), with guardrails against selling coins
 // and against emptying a hacked account in one go. Every tip is in the tips table and the ledger.
 import { config } from './config.js';
-import { tx, assertCanPlay, paidBalance, tippable, stats } from './ledger.js';
+import { tx, assertCanPlay, paidBalance, tippable, stats, isStaff } from './ledger.js';
 
 const T = () => config.tips;
 
@@ -14,6 +14,7 @@ export function tip(db, fromId, to, amount, now = Date.now()) {
     const rcv = db.prepare('SELECT * FROM users WHERE lower(name) = lower(?) OR mc_uuid = ?').get(String(to ?? ''), String(to ?? ''));
     if (!rcv) throw new Error('no player by that name has joined BlockBet');
     if (rcv.id === from.id) throw new Error('you cannot tip yourself');
+    if (isStaff(from) || isStaff(rcv)) throw new Error('staff accounts play with staff coins only: they cannot send or receive tips');
     if (rcv.locked_at || !rcv.age_verified) throw new Error('that player cannot receive tips');
     if (stats(db, from.id).deposited <= 0) throw new Error('tips unlock after your first deposit');
     const first = db.prepare('SELECT MIN(created_at) t FROM attestations WHERE user_id = ?').get(from.id).t;

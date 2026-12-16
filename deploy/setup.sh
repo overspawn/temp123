@@ -98,6 +98,8 @@ WATCHER_START_BLOCK=$START_BLOCK
 # House reserve (docs/RESERVE.md): the house's own starting money in units (100 units = 1 coin = \$1),
 # recorded once on first start. Paid-coin bets are refused until it is set. Example: 25,000 coins:
 # RESERVE_START=2500000
+# Staff accounts (advertising/testing): Minecraft UUIDs, comma separated. They only hold staff coins, never counted.
+# STAFF_UUIDS=
 
 # Read-only Telegram bot for the owners (docs/RESERVE.md):
 # TELEGRAM_BOT_TOKEN=

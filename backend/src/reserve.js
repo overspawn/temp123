@@ -158,6 +158,11 @@ export function reconcile(db) {
   const ldep = one(db, "SELECT COALESCE(SUM(amount),0) a FROM ledger WHERE kind = 'deposit'").a;
   if (dep !== ldep) bad.push(`deposits (${coins(dep)}) differ from deposit ledger entries (${coins(ldep)})`);
   if (one(db, "SELECT COUNT(*) n FROM ledger WHERE kind IN ('deposit','tip') AND promo != 0").n) bad.push('deposits or tips carry promo coins');
+  if (config.staff.size) {
+    const ph = [...config.staff].map(() => '?').join(',');
+    const sp = one(db, `SELECT COALESCE(SUM(balance - promo_balance),0) p FROM users WHERE lower(mc_uuid) IN (${ph})`, ...config.staff).p;
+    if (sp > 0) bad.push(`staff accounts hold ${coins(sp)} paid coins (run scripts/staff.js reset)`);
+  }
   if (one(db, 'SELECT COUNT(*) n FROM users WHERE promo_balance > balance').n) bad.push('an account holds more promo than coins');
   // Paid money in = paid money out: stakes - wins - refunds on the ledger = settled bet profit + stakes still riding.
   const flow = one(db, `SELECT COALESCE(SUM(CASE WHEN kind = 'bet' THEN -(amount - promo) ELSE 0 END),0)

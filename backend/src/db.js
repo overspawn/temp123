@@ -24,12 +24,13 @@ export function openDb(path = ':memory:') {
 
     -- Append-only record of every balance change.
     --   deposit: verified on-chain ETH   bet/win: games   bonus: daily reward / rakeback
-    --   refund: a jackpot nobody else joined
-    -- There is intentionally NO withdrawal, transfer or manual-adjustment kind.
+    --   refund: a jackpot nobody else joined   staff: scripts/staff.js resetting a staff account to its staff coins
+    -- There is intentionally NO withdrawal, transfer or manual-adjustment kind (staff only ever touches the
+    -- accounts listed in STAFF_UUIDS, and leaves them holding promo coins only).
     CREATE TABLE IF NOT EXISTS ledger (
       id INTEGER PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id),
-      kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund','tip')),
+      kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund','tip','staff')),
       amount INTEGER NOT NULL,
       ref TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -237,15 +238,15 @@ function migrate(db) {
   const jp = new Set(db.prepare('PRAGMA table_info(jackpot_rounds)').all().map((c) => c.name));
   if (!jp.has('station')) db.exec("ALTER TABLE jackpot_rounds ADD COLUMN station TEXT NOT NULL DEFAULT 'menu'");
 
-  // Older ledgers lack the tip kind and the promo column. SQLite cannot change a CHECK, so rebuild.
+  // Older ledgers lack the tip/staff kinds and the promo column. SQLite cannot change a CHECK, so rebuild.
   const ledgerSql = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'ledger'").get().sql;
-  if (!ledgerSql.includes("'tip'")) {
+  if (!ledgerSql.includes("'staff'")) {
     const hasPromo = ledgerSql.includes('promo');
     db.exec(`BEGIN;
       CREATE TABLE ledger_new (
         id INTEGER PRIMARY KEY,
         user_id INTEGER NOT NULL REFERENCES users(id),
-        kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund','tip')),
+        kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund','tip','staff')),
         amount INTEGER NOT NULL,
         ref TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
