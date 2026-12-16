@@ -36,6 +36,8 @@ horse-track:
   y: 41
   start-z: 153.5
   finish-z: 199.5
+  # an original note-block tune for players near the track while a race runs, and a fanfare at the finish
+  music: true
 
 # Chat rain: promo coins split between recent chatters (amount and limits are set in the backend).
 rain:
