@@ -26,6 +26,7 @@ import { reserveState } from './reserve.js';
 import { startTelegram } from './telegram.js';
 import { resetOne } from './staff.js';
 import * as CR from './games/crates.js';
+import { tumble, BUY_COST } from './games/tumble.js';
 import { isStaff } from './ledger.js';
 
 // Every route the API has. There is deliberately no withdraw, cash-out, sell or "set balance" route,
@@ -83,6 +84,10 @@ export const HANDLERS = {
   'POST /bet/plinko': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager)),
   'POST /bet/dice': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'dice', b.wager, dice(b.target, b.side, b.wager)),
   'POST /bet/limbo': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'limbo', b.wager, limbo(b.target, b.wager)),
+  'POST /bet/tumble': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'slots', b.wager, tumble(b.wager)),
+  'POST /bet/tumble/buy': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'slots', b.bet * BUY_COST, tumble(b.bet * BUY_COST, true)),
+  'POST /table/tumble': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'slots', b.wager, tumble(b.wager)),
+  'POST /table/tumble/buy': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'slots', b.bet * BUY_COST, tumble(b.bet * BUY_COST, true)),
   'POST /bet/slots': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'slots', b.wager, slots(b.wager)),
   'POST /table/horses': (db, u, b) => tableGame(db, u) && TB.betTableHorses(db, u.id, b.station, b.lane, b.wager),
   'POST /bet/keno': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'keno', b.wager, keno(b.picks, b.risk, b.wager)),

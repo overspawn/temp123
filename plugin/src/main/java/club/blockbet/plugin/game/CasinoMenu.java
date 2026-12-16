@@ -38,7 +38,7 @@ public final class CasinoMenu extends Menu {
         inv.setItem(BLACKJACK, game(Material.PAPER, "Blackjack", "Beat the dealer to 21. Blackjack pays 6:5."));
         inv.setItem(DICE, game(Material.TARGET, "Dice", "Roll under or over your target."));
         inv.setItem(LIMBO, game(Material.FIREWORK_STAR, "Limbo", "Pick a multiplier, hope it flies past."));
-        inv.setItem(SLOTS, game(Material.DIAMOND_BLOCK, "Slots", "Three ores in a row. Diamonds pay 500x."));
+        inv.setItem(SLOTS, game(Material.DIAMOND_BLOCK, "Slots", "Tumbles, free spins, orbs, bonus buy."));
         inv.setItem(KENO, game(Material.MAP, "Keno", "Pick up to 10 of 40 numbers. Up to 1000x."));
         inv.setItem(HEAD, Items.head(p, Theme.TEXT.text(p, p.getName()).decoration(TextDecoration.BOLD, true),
                 List.of(Theme.MUTED.text(p, "Balance: loading..."))));
@@ -77,7 +77,7 @@ public final class CasinoMenu extends Menu {
             case BLACKJACK -> new BlackjackMenu(plugin, viewer);
             case DICE -> new DiceMenu(plugin, viewer);
             case LIMBO -> new LimboMenu(plugin, viewer);
-            case SLOTS -> new SlotsMenu(plugin, viewer);
+            case SLOTS -> new TumbleMenu(plugin, viewer);
             case KENO -> new KenoMenu(plugin, viewer, null);
             case CRATES -> new CratesMenu(plugin, viewer);
             case BOARDS -> new LeaderboardMenu(plugin, viewer, "winners", "all", 0);
