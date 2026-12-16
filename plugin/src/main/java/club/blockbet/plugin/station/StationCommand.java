@@ -74,6 +74,24 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
                     Theme.send(p, Theme.MUTED.text(p, "Rebuilt " + target.id + "."));
                 }
             }
+            case "restyle" -> {
+                String mode = a.length > 1 ? a[1].toLowerCase() : "preview";
+                MapStyle ms = new MapStyle(plugin);
+                try {
+                    switch (mode) {
+                        case "preview" -> {
+                            var n = ms.preview(p.getWorld());
+                            int total = n.values().stream().mapToInt(Integer::intValue).sum();
+                            Theme.send(p, Theme.TEXT.text(p, "Restyle would change " + total + " blocks inside the casino" + (ms.applied() ? " (already applied once)" : "") + ":"));
+                            n.forEach((k, v) -> p.sendMessage(Theme.MUTED.text(p, "  " + v + " to " + k)));
+                            p.sendMessage(Theme.MUTED.text(p, "  /bbstation restyle apply  to do it, /bbstation restyle undo  to put it back"));
+                        }
+                        case "apply" -> Theme.send(p, Theme.WIN.text(p, "Restyled the casino: " + ms.apply(p.getWorld()) + " blocks changed. /bbstation restyle undo puts them back."));
+                        case "undo" -> Theme.send(p, Theme.MUTED.text(p, "Put back " + ms.undo(p.getWorld()) + " blocks."));
+                        default -> usage(p);
+                    }
+                } catch (java.io.IOException e) { Theme.send(p, Theme.LOSS.text(p, "Restyle: " + e.getMessage() + ".")); }
+            }
             case "list" -> {
                 if (st.all().isEmpty()) { Theme.send(p, Theme.MUTED.text(p, "No stations yet. /bbstation place <game>")); return true; }
                 Theme.send(p, Theme.TEXT.text(p, st.all().size() + " station(s):"));
@@ -95,13 +113,15 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation row <type> <count>  builds a row of them, going to your right"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation remove [id]   (nearest if no id)"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation rebuild [id|all]  repairs the blocks (all: every station)"));
+        p.sendMessage(Theme.MUTED.text(p, "  /bbstation restyle [preview|apply|undo]  white-and-gold casino inside"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation list"));
     }
 
     @Override
     public List<String> onTabComplete(@NotNull CommandSender s, @NotNull Command c, @NotNull String l, String @NotNull [] a) {
-        if (a.length == 1) return List.of("place", "placeat", "row", "remove", "rebuild", "list");
+        if (a.length == 1) return List.of("place", "placeat", "row", "remove", "rebuild", "restyle", "list");
         if (a.length == 2 && (a[0].equalsIgnoreCase("place") || a[0].equalsIgnoreCase("placeat") || a[0].equalsIgnoreCase("row"))) return Stations.TYPES;
+        if (a.length == 2 && a[0].equalsIgnoreCase("restyle")) return List.of("preview", "apply", "undo");
         if (a.length == 3 && a[0].equalsIgnoreCase("row")) return List.of("3", "10");
         if (a.length == 2 && (a[0].equalsIgnoreCase("remove") || a[0].equalsIgnoreCase("rebuild"))) {
             List<String> ids = new ArrayList<>(); plugin.stations().all().forEach(x -> ids.add(x.id)); return ids;

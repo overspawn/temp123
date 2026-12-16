@@ -71,7 +71,7 @@ commands:
     usage: /bbadmin user <name|uuid> | stats | locked
   bbstation:
     description: Build physical casino stations (coinflip, roulette, crash, mines, jackpot, plinko)
-    usage: /bbstation place <game> [id] | row <game> <count> | remove [id] | rebuild [id] | list
+    usage: /bbstation place <game> [id] | placeat <game> <id> <x> <y> <z> <facing> | row <game> <count> | remove [id] | rebuild [id|all] | restyle [preview|apply|undo] | list
     permission: blockbet.stations
 permissions:
   blockbet.build:
