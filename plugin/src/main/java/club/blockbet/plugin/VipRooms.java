@@ -118,7 +118,7 @@ public final class VipRooms implements Listener, CommandExecutor, TabCompleter {
     }
 
     public boolean allowed(Player p, Room r) {
-        if (staff(p)) return true;
+        if (staff(p) || club.blockbet.plugin.station.LiveBlackjackTable.canHost(plugin, p)) return true;   // staff and dealers work in the lounges
         JsonObject me = plugin.profiles().get(p);
         int have = me != null && me.has("tierIndex") ? me.get("tierIndex").getAsInt() : 0;
         return have >= tierIndex(r.tier);

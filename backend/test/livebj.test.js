@@ -66,3 +66,11 @@ test('live blackjack: lounge tables pay 3:2 on a blackjack', () => {
   assert.equal(LB.liveBlackjackView(db, 'lounge1', a.id, 2).round.blackjackPays, '3:2');
   assert.throws(() => LB.betLiveBlackjack(db, a.id, 'x', 1, 1000, { bjPays: 3 }), /6:5/);
 });
+
+test('live blackjack: the host can deal before the timer runs out', () => {
+  const db = openDb(); const a = player(db, 'ha');
+  assert.throws(() => LB.dealLiveBlackjack(db, 'host1', 5), /no bets/);
+  LB.betLiveBlackjack(db, a.id, 'host1', 1, 1000, {}, 10);
+  const v = LB.dealLiveBlackjack(db, 'host1', 20);
+  assert.ok(['playing', 'done'].includes(v.round.status));
+});

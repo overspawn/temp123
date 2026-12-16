@@ -83,7 +83,13 @@ commands:
   livebj:
     description: Act at a live blackjack table (used by the chat buttons)
     usage: /livebj <hit|stand|double|split|leave>
+  dealer:
+    description: Host a live blackjack table (admins and dealers)
+    usage: /dealer [deal|off] | /dealer add <player> | /dealer remove <player> | /dealer list
 permissions:
+  blockbet.dealer:
+    description: Host live blackjack tables (or add the player with /dealer add)
+    default: op
   blockbet.build:
     description: Break and place blocks while in creative mode (everyone else can't change the world)
     default: op

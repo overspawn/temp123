@@ -138,6 +138,7 @@ export const HANDLERS = {
   'GET /table/livebj': (db, u, b, q) => { LB.advanceLiveBlackjack(db); return LB.liveBlackjackView(db, q.get('station') ?? '', u.id); },
   'POST /table/livebj/bet': (db, u, b) => tableGame(db, u) && LB.betLiveBlackjack(db, u.id, b.station, b.seat, b.wager, { minWager: b.minWager, minTier: b.minTier, bjPays: b.bjPays }),
   'POST /table/livebj/act': (db, u, b) => LB.actLiveBlackjack(db, u.id, b.station, b.action),
+  'POST /table/livebj/deal': (db, u, b) => LB.dealLiveBlackjack(db, b.station),
   'POST /table/livebj/leave': (db, u, b) => LB.leaveLiveBlackjack(db, u.id, b.station),
   'POST /coinflip/challenge': (db, u, b) => tableGame(db, u) && TB.challengeCoinflip(db, u.id, b.to, b.side, b.wager),
   'POST /coinflip/accept': (db, u, b) => tableGame(db, u) && TB.acceptCoinflip(db, u.id, b.from),

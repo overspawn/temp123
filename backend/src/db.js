@@ -295,6 +295,8 @@ function migrate(db) {
   if (!dp.has('price_e8')) db.exec('ALTER TABLE deposits ADD COLUMN price_e8 TEXT');
 
   const jp = new Set(db.prepare('PRAGMA table_info(jackpot_rounds)').all().map((c) => c.name));
+  const lb = new Set(db.prepare('PRAGMA table_info(livebj_rounds)').all().map((c) => c.name));
+  if (!lb.has('bj_mult')) db.exec('ALTER TABLE livebj_rounds ADD COLUMN bj_mult REAL NOT NULL DEFAULT 2.2');
   if (!jp.has('station')) db.exec("ALTER TABLE jackpot_rounds ADD COLUMN station TEXT NOT NULL DEFAULT 'menu'");
 
   // Older ledgers lack the tip/staff kinds and the promo column. SQLite cannot change a CHECK, so rebuild.

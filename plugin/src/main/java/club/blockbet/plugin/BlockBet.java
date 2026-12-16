@@ -50,7 +50,7 @@ public final class BlockBet extends JavaPlugin implements Listener {
         pm.registerEvents(worldAccess, this);
         pm.registerEvents(chatPrompt, this);
         for (String name : List.of("casino", "coinflip", "crash", "mines", "roulette", "jackpot", "plinko", "blackjack", "dice", "limbo", "slots", "keno", "crates", "race", "ref", "leaderboard", "rewards",
-                "daily", "rakeback", "settings", "deposit", "balance", "tip", "fair", "terms", "selfexclude", "livebj")) {
+                "daily", "rakeback", "settings", "deposit", "balance", "tip", "fair", "terms", "selfexclude", "livebj", "dealer")) {
             PluginCommand c = getCommand(name);
             if (c != null) { c.setExecutor(commands); c.setTabCompleter(commands); }
         }

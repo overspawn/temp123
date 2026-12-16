@@ -221,6 +221,18 @@ export function actLiveBlackjack(db, userId, station, action, now = Date.now()) 
   });
 }
 
+/** The host (a dealer at the table) closes betting now instead of waiting for the timer. */
+export function dealLiveBlackjack(db, station, now = Date.now()) {
+  checkStation(station);
+  return tx(db, () => {
+    const r = current(db, station);
+    if (!r || r.status !== 'betting') throw new Error('there are no bets waiting to be dealt');
+    db.prepare('UPDATE livebj_rounds SET closes_ms = ? WHERE id = ?').run(now, r.id);
+    advanceLiveBlackjack(db, now);
+    return liveBlackjackView(db, station, null, now);
+  });
+}
+
 /** Close betting windows, stand hands whose time ran out. Called every second and before every action. */
 export function advanceLiveBlackjack(db, now = Date.now()) {
   return tx(db, () => {

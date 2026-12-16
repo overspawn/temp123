@@ -59,9 +59,12 @@ public final class LiveBlackjackTable extends Station {
     private Holo sign;
     private JsonObject state;
     private long stateAt, lastDraw, lastReveal, lastSettled = -1;
-    private long shownRound = -1;
+    private long shownRound = -1, liveRound = -1;   // results only for rounds this table saw being played
     private final Map<String, Integer> shown = new HashMap<>();
     private String turnKey = "";
+    /** The admin or dealer hosting the table. No host: the table is closed to new bets. */
+    private UUID host;
+    private String hostName;
 
     public LiveBlackjackTable(BlockBet plugin, String id, Location origin, BlockFace facing) {
         super(plugin, id, "livebj", origin, facing);
@@ -110,6 +113,12 @@ public final class LiveBlackjackTable extends Station {
 
     // ------------------------------------------------------------ clicks
     @Override public void click(Player p, Block b, boolean left) {
+        if (p.getUniqueId().equals(host)) { hostButtons(p); return; }
+        boolean live = "betting".equals(status()) || "playing".equals(status());
+        if (host == null && !(live && seatOf(p) != null)) {
+            Theme.send(p, Theme.MUTED.text(p, "This table is closed. It opens when a dealer is hosting it."));
+            return;
+        }
         int seat = 0;
         for (int x = -2; x <= 2; x++) if (at(x, 0, 0).equals(b)) seat = x + 3;
         JsonObject mine = seatOf(p);
@@ -232,7 +241,8 @@ public final class LiveBlackjackTable extends Station {
             turnKey = key;
             if (turn != null) yourTurn(seatOf(turn.get("seat").getAsInt()));
         }
-        if ("done".equals(status()) && rid != lastSettled) { lastSettled = rid; Bukkit.getScheduler().runTaskLater(plugin, () -> results(r), 30L); }
+        if ("betting".equals(status()) || "playing".equals(status())) liveRound = rid;
+        if ("done".equals(status()) && rid != lastSettled && rid == liveRound) { lastSettled = rid; Bukkit.getScheduler().runTaskLater(plugin, () -> results(r), 30L); }
     }
 
     private int handSize(JsonObject turn) {
@@ -282,7 +292,8 @@ public final class LiveBlackjackTable extends Station {
     // ------------------------------------------------------------ tick
     @Override public void tick(long now) {
         screen.ensure();
-        ensureDealer();
+        checkHost();
+        if (host == null) ensureDealer(); else if (dealer != null) { dealer.remove(); dealer = null; }
         String st = status();
         poll(now, "playing".equals(st) || "betting".equals(st) ? 400 : 1500, "/table/livebj", this::onState, "station", id);
         // betting spots: green free, lime taken, yellow = whose turn
@@ -329,6 +340,107 @@ public final class LiveBlackjackTable extends Station {
 
     private int visible(String key, int actual) { return Math.min(actual, shown.getOrDefault(key, 0)); }
 
+    // ------------------------------------------------------------ host (a real dealer)
+    /** Admins (op or the config's admins list), the blockbet.dealer permission, or the config's dealers list. */
+    public static boolean canHost(BlockBet plugin, Player p) {
+        String u = p.getUniqueId().toString();
+        return p.isOp() || p.hasPermission("blockbet.dealer")
+                || plugin.getConfig().getStringList("admins").stream().anyMatch(u::equalsIgnoreCase)
+                || plugin.getConfig().getStringList("dealers").stream().anyMatch(u::equalsIgnoreCase);
+    }
+    private static boolean isAdmin(BlockBet plugin, Player p) {
+        return p.isOp() || plugin.getConfig().getStringList("admins").stream().anyMatch(p.getUniqueId().toString()::equalsIgnoreCase);
+    }
+
+    private static LiveBlackjackTable hosting(BlockBet plugin, Player p) {
+        for (Station s : plugin.stations().all()) if (s instanceof LiveBlackjackTable t && p.getUniqueId().equals(t.host)) return t;
+        return null;
+    }
+
+    private void startHosting(Player p) {
+        host = p.getUniqueId(); hostName = p.getName();
+        if (dealer != null) { dealer.remove(); dealer = null; }
+        Location spot = loc(0, 0, 2);
+        spot.setDirection(loc(0, 0, -1).toVector().subtract(spot.toVector()));
+        p.teleport(spot);
+        Theme.send(p, Theme.WIN.text(p, "You're hosting " + id + ". ").append(Theme.MUTED.text(p, "Players can bet now. Betting closes by itself after the timer, or when you deal. You can't bet at your own table.")));
+        hostButtons(p);
+        for (Player o : world.getPlayers()) if (!o.equals(p) && o.getLocation().distanceSquared(loc(0, 0, 0)) < 40 * 40)
+            Theme.send(o, Theme.GOLD.text(o, "Live blackjack is open: " + p.getName() + " is dealing" + (room() == null ? "." : " in the " + room().label() + ".")));
+    }
+
+    private void stopHosting(String why) {
+        Player p = host == null ? null : Bukkit.getPlayer(host);
+        host = null; hostName = null;
+        if (p != null) Theme.send(p, Theme.MUTED.text(p, "You stopped hosting " + id + (why == null ? "." : ": " + why + ".") + " Hands already dealt finish by themselves."));
+    }
+
+    private void checkHost() {
+        if (host == null) return;
+        Player p = Bukkit.getPlayer(host);
+        if (p == null) { stopHosting(null); return; }
+        if (!p.getWorld().equals(world) || p.getLocation().distanceSquared(loc(0, 0, 2)) > 12 * 12) stopHosting("you walked away from the table");
+    }
+
+    private void hostButtons(Player p) {
+        p.sendMessage(Component.text("   ")
+                .append(Theme.WIN.text(p, "[DEAL NOW]").decoration(TextDecoration.BOLD, true).clickEvent(ClickEvent.runCommand("/dealer deal")))
+                .append(Component.text("   "))
+                .append(Theme.LOSS.text(p, "[STOP HOSTING]").decoration(TextDecoration.BOLD, true).clickEvent(ClickEvent.runCommand("/dealer off"))));
+    }
+
+    /**
+     * /dealer            start hosting the live blackjack table you're standing at (or stop)
+     * /dealer deal       close betting and deal now
+     * /dealer off        stop hosting
+     * /dealer add|remove <player>, /dealer list   (admins) who has the dealer rank
+     */
+    public static void dealerCommand(BlockBet plugin, Player p, String[] args) {
+        String sub = args.length == 0 ? "" : args[0].toLowerCase();
+        if (sub.equals("add") || sub.equals("remove") || sub.equals("list")) {
+            if (!isAdmin(plugin, p)) { Theme.send(p, Theme.LOSS.text(p, "Only admins can change who is a dealer.")); return; }
+            List<String> list = new ArrayList<>(plugin.getConfig().getStringList("dealers"));
+            if (sub.equals("list")) {
+                List<String> names = new ArrayList<>();
+                for (String u : list) { var op = Bukkit.getOfflinePlayer(UUID.fromString(u)); names.add(op.getName() == null ? u : op.getName()); }
+                Theme.send(p, Theme.TEXT.text(p, names.isEmpty() ? "No dealers yet (admins can always deal). Add one with /dealer add <player>." : "Dealers: " + String.join(", ", names)));
+                return;
+            }
+            if (args.length < 2) { Theme.send(p, Theme.MUTED.text(p, "Usage: /dealer " + sub + " <player>")); return; }
+            Player t = Bukkit.getPlayerExact(args[1]);
+            String u = t != null ? t.getUniqueId().toString() : null;
+            if (u == null) for (String x : list) { var op = Bukkit.getOfflinePlayer(UUID.fromString(x)); if (args[1].equalsIgnoreCase(op.getName())) u = x; }
+            if (u == null) { Theme.send(p, Theme.LOSS.text(p, args[1] + " must be online to be " + (sub.equals("add") ? "added." : "found."))); return; }
+            if (sub.equals("add")) { if (!list.contains(u)) list.add(u); } else list.remove(u);
+            plugin.getConfig().set("dealers", list);
+            plugin.saveConfig();
+            Theme.send(p, Theme.WIN.text(p, args[1] + (sub.equals("add") ? " can now host live blackjack." : " is no longer a dealer.")));
+            if (t != null && sub.equals("add")) Theme.send(t, Theme.GOLD.text(t, "You're a dealer now: stand at a live blackjack table and type /dealer to host it."));
+            if (sub.equals("remove")) { for (Station s : plugin.stations().all()) if (s instanceof LiveBlackjackTable lt && lt.host != null && lt.host.toString().equals(u) && (t == null || !canHost(plugin, t))) lt.stopHosting("your dealer rank was removed"); }
+            return;
+        }
+        if (!canHost(plugin, p)) { Theme.send(p, Theme.LOSS.text(p, "Only admins and dealers can host live blackjack.")); return; }
+        LiveBlackjackTable mine = hosting(plugin, p);
+        if (sub.equals("deal")) {
+            if (mine == null) { Theme.send(p, Theme.MUTED.text(p, "You aren't hosting a table. Stand at one and type /dealer.")); return; }
+            JsonObject body = new JsonObject(); body.addProperty("station", mine.id);
+            plugin.api().then(plugin.api().post(p, "/table/livebj/deal", body), r -> { mine.onState(r); mine.lastPollMs = 0; },
+                    err -> Theme.send(p, Theme.LOSS.text(p, CoinflipTable.cap(err))));
+            return;
+        }
+        if (mine != null && (sub.equals("off") || sub.isEmpty())) { mine.stopHosting(null); return; }
+        if (sub.equals("off")) { Theme.send(p, Theme.MUTED.text(p, "You aren't hosting a table.")); return; }
+        LiveBlackjackTable best = null; double bd = 10 * 10;
+        for (Station s : plugin.stations().all()) if (s instanceof LiveBlackjackTable t && t.world.equals(p.getWorld())) {
+            double d = p.getLocation().distanceSquared(t.loc(0, 0, 0));
+            if (d < bd) { bd = d; best = t; }
+        }
+        if (best == null) { Theme.send(p, Theme.MUTED.text(p, "Stand at a live blackjack table, then type /dealer.")); return; }
+        if (best.host != null && Bukkit.getPlayer(best.host) != null) { Theme.send(p, Theme.LOSS.text(p, best.hostName + " is already hosting this table.")); return; }
+        if (best.seatOf(p) != null) { Theme.send(p, Theme.LOSS.text(p, "You have a bet at this table: finish that hand first.")); return; }
+        best.startHosting(p);
+    }
+
     // ------------------------------------------------------------ dealer
     private void ensureDealer() {
         if (dealer != null && dealer.isValid()) return;
@@ -371,6 +483,8 @@ public final class LiveBlackjackTable extends Station {
         if (sign == null) sign = new Holo(loc(0, 5.6, 3));
         VipRooms.Room r = room();
         sign.set(List.of(
+                host == null ? Component.text("CLOSED: waiting for a dealer", net.kyori.adventure.text.format.NamedTextColor.RED)
+                        : Component.text("Your dealer: " + hostName, net.kyori.adventure.text.format.NamedTextColor.WHITE),
                 Component.text("LIVE BLACKJACK", net.kyori.adventure.text.format.NamedTextColor.GOLD).decoration(TextDecoration.BOLD, true),
                 Component.text((r == null ? "" : r.label() + "  ·  blackjack pays 3:2  ·  ") + "min " + Fmt.coins(minBet()) + " coins", net.kyori.adventure.text.format.NamedTextColor.GRAY)));
     }
@@ -411,7 +525,7 @@ public final class LiveBlackjackTable extends Station {
         boolean live = "betting".equals(st) || "playing".equals(st) || showingResult();
         long age = System.currentTimeMillis() - stateAt;
         // dealer
-        screen.textCentered("DEALER", 320, 26, 1, Screen.MUTED);
+        screen.textCentered(host == null ? "DEALER" : "DEALER  " + hostName.toUpperCase(), 320, 26, 1, Screen.MUTED);
         if (r != null && live && !"betting".equals(st)) {
             List<String> dc = strings(r.getAsJsonObject("dealer").getAsJsonArray("cards"));
             int v = visible("dealer", dc.size());
@@ -423,7 +537,8 @@ public final class LiveBlackjackTable extends Station {
         }
         // status line
         String line; byte lc = Screen.WHITE;
-        if (r == null || !live) { line = "PLACE YOUR BETS: CLICK A GREEN SPOT"; lc = Screen.GOLD; }
+        if ((r == null || !live) && host == null) { line = "TABLE CLOSED: WAITING FOR A DEALER"; lc = Screen.RED; }
+        else if (r == null || !live) { line = "PLACE YOUR BETS: CLICK A GREEN SPOT"; lc = Screen.GOLD; }
         else if ("betting".equals(st)) { line = "BETS CLOSE IN " + secs(Math.max(0, r.get("closesInMs").getAsLong() - age)) + "   CLICK A GREEN SPOT TO JOIN"; lc = Screen.GOLD; }
         else if ("playing".equals(st)) {
             JsonObject t = r.getAsJsonObject("turn"); JsonObject s = seatOf(t.get("seat").getAsInt());
