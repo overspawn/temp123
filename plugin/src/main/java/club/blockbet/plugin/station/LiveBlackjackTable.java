@@ -134,6 +134,7 @@ public final class LiveBlackjackTable extends Station {
             JsonObject body = new JsonObject();
             body.addProperty("station", id); body.addProperty("seat", s); body.addProperty("wager", w);
             body.addProperty("minWager", min);
+            body.addProperty("bjPays", room != null ? 2.5 : 2.2);   // lounge tables pay 3:2
             if (room != null && !plugin.rooms().staff(pl)) body.addProperty("minTier", room.tier);
             plugin.api().then(plugin.api().post(pl, "/table/livebj/bet", body), r -> {
                 SEATED.put(pl.getUniqueId(), this);
@@ -371,7 +372,7 @@ public final class LiveBlackjackTable extends Station {
         VipRooms.Room r = room();
         sign.set(List.of(
                 Component.text("LIVE BLACKJACK", net.kyori.adventure.text.format.NamedTextColor.GOLD).decoration(TextDecoration.BOLD, true),
-                Component.text((r == null ? "" : r.label() + "  ·  ") + "min " + Fmt.coins(minBet()) + " coins", net.kyori.adventure.text.format.NamedTextColor.GRAY)));
+                Component.text((r == null ? "" : r.label() + "  ·  blackjack pays 3:2  ·  ") + "min " + Fmt.coins(minBet()) + " coins", net.kyori.adventure.text.format.NamedTextColor.GRAY)));
     }
 
     // ------------------------------------------------------------ screen (640 x 256)
@@ -403,7 +404,7 @@ public final class LiveBlackjackTable extends Station {
         screen.fill(0, 0, screen.width, 20, Screen.BLACK);
         screen.text("LIVE BLACKJACK", 8, 4, 2, Screen.GOLD);
         VipRooms.Room room = room();
-        String rl = (room == null ? "" : room.label().toUpperCase() + "   ") + "MIN " + Fmt.coins(minBet()) + "   BLACKJACK PAYS 6:5";
+        String rl = (room == null ? "" : room.label().toUpperCase() + "   ") + "MIN " + Fmt.coins(minBet()) + "   BLACKJACK PAYS " + (room == null ? "6:5" : "3:2");
         screen.text(rl, screen.width - 8 - Screen.textWidth(rl, 1), 7, 1, Screen.MUTED);
         JsonObject r = round();
         String st = status();

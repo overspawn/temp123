@@ -145,6 +145,7 @@ export function openDb(path = ':memory:') {
       turn_ms INTEGER,
       state TEXT,
       exposure INTEGER NOT NULL DEFAULT 0,
+      bj_mult REAL NOT NULL DEFAULT 2.2,
       result TEXT,
       done_ms INTEGER
     );

@@ -11,7 +11,7 @@ import { hand, cardName } from './blackjack.js';
 //   playing  everyone gets two cards and the dealer one up, one down. Seats act in order, each with a
 //            turn timer; a seat that runs out of time stands. Then the dealer plays and every seat is paid.
 //
-// Same rules and odds as the single-player game (6 decks, blackjack pays 6:5, dealer hits soft 17,
+// Same rules as the single-player game (6 decks, blackjack pays 6:5 (3:2 at VIP lounge tables, bjPays 2.5), dealer hits soft 17,
 // dealer peeks with an ace or ten up, double on any two cards, one split, split aces get one card).
 // Tables in VIP rooms pass a minimum bet and a minimum VIP tier, checked here as well.
 // Provably fair: each round has its own server seed; its hash is public while the round runs and the
@@ -41,13 +41,13 @@ const stateOf = (r) => (r.state ? JSON.parse(r.state) : null);
 const save = (db, r, s) => db.prepare('UPDATE livebj_rounds SET state = ? WHERE id = ?').run(JSON.stringify(s), r.id);
 
 /** The most a seat can still be paid, in paid coins (every hand winning; an untouched first hand at 6:5). */
-function seatExposure(seat, s) {
+function seatExposure(seat, s, bj) {
   const hands = s?.seats?.[seat.seat]?.hands;
-  const gross = hands ? hands.reduce((a, h) => a + (h.result ? 0 : payoutAt(h.bet, hands.length === 1 && h.cards.length === 2 ? 2.2 : 2)), 0) : payoutAt(seat.wager, 2.2);
+  const gross = hands ? hands.reduce((a, h) => a + (h.result ? 0 : payoutAt(h.bet, hands.length === 1 && h.cards.length === 2 ? bj : 2)), 0) : payoutAt(seat.wager, bj);
   return seat.wager > 0 ? Math.floor(gross * (seat.wager - seat.promo) / seat.wager) : 0;
 }
 function recalc(db, r, s) {
-  const e = seatsOf(db, r.id).filter((x) => x.status === 'open').reduce((a, x) => a + seatExposure(x, s), 0);
+  const e = seatsOf(db, r.id).filter((x) => x.status === 'open').reduce((a, x) => a + seatExposure(x, s, r.bj_mult ?? 2.2), 0);
   db.prepare('UPDATE livebj_rounds SET exposure = ? WHERE id = ?').run(e, r.id);
 }
 
@@ -77,6 +77,8 @@ export function betLiveBlackjack(db, userId, station, seat, wager, opts = {}, no
   checkStation(station); checkWager(wager);
   seat = Number(seat);
   if (!Number.isInteger(seat) || seat < 1 || seat > SEATS) throw new Error('pick a seat from 1 to 5');
+  const bj = opts.bjPays === undefined || opts.bjPays === null ? 2.2 : Number(opts.bjPays);
+  if (bj !== 2.2 && bj !== 2.5) throw new Error('blackjack pays 6:5 (2.2) or 3:2 (2.5)');
   return tx(db, () => {
     advanceLiveBlackjack(db, now);
     const u = user(db, userId);
@@ -88,9 +90,10 @@ export function betLiveBlackjack(db, userId, station, seat, wager, opts = {}, no
     if (r && r.status === 'playing') throw new Error('a hand is being played: bet on the next one');
     if (db.prepare("SELECT 1 FROM livebj_seats s JOIN livebj_rounds r ON r.id = s.round_id WHERE s.user_id = ? AND s.status = 'open' AND r.status IN ('betting','playing')").get(userId))
       throw new Error('you already have a seat at a blackjack table');
+    if (r && r.bj_mult !== bj) throw new Error('this table changed its rules: bet on the next hand');
     if (!r) {
-      const ins = db.prepare("INSERT INTO livebj_rounds (station, status, server_seed, created_ms, closes_ms) VALUES (?, 'betting', ?, ?, ?)")
-        .run(station, newSeed(), now, now + L().betSec * 1000);
+      const ins = db.prepare("INSERT INTO livebj_rounds (station, status, server_seed, created_ms, closes_ms, bj_mult) VALUES (?, 'betting', ?, ?, ?, ?)")
+        .run(station, newSeed(), now, now + L().betSec * 1000, bj);
       r = db.prepare('SELECT * FROM livebj_rounds WHERE id = ?').get(Number(ins.lastInsertRowid));
     }
     if (db.prepare('SELECT 1 FROM livebj_seats WHERE round_id = ? AND seat = ?').get(r.id, seat)) throw new Error('that seat is taken');
@@ -163,7 +166,7 @@ function finish(db, r, s, now) {
     for (const h of st.hands) {
       const p = hand(h.cards).total, bj = isBJ(h.cards, split);
       if (bj && dBJ) { h.result = 'push'; pay += h.bet; }
-      else if (bj) { h.result = 'blackjack'; pay += payoutAt(h.bet, 2.2); }
+      else if (bj) { h.result = 'blackjack'; pay += payoutAt(h.bet, r.bj_mult ?? 2.2); }
       else if (p > 21) h.result = 'bust';
       else if (dBJ) h.result = 'lose';
       else if (d > 21 || p > d) { h.result = 'win'; pay += payoutAt(h.bet, 2); }
@@ -258,6 +261,7 @@ export function liveBlackjackView(db, station, viewerId = null, now = Date.now()
   return {
     station, seats: SEATS,
     round: {
+      blackjackPays: r.bj_mult === 2.5 ? '3:2' : '6:5',
       id: r.id, status: r.status, seedHash: hashSeed(r.server_seed), seed: done ? r.server_seed : undefined,
       closesInMs: r.status === 'betting' ? Math.max(0, r.closes_ms - now) : null,
       turn: playing ? { seat: turnSeat, hand: s.seats[turnSeat].active, msLeft: Math.max(0, r.turn_ms - now) } : null,

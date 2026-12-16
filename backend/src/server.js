@@ -136,7 +136,7 @@ export const HANDLERS = {
   'POST /table/plinko': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager)),
   'POST /table/plinko/multi': (db, u, b) => tableGame(db, u) && balls(b.count, () => L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager))),
   'GET /table/livebj': (db, u, b, q) => { LB.advanceLiveBlackjack(db); return LB.liveBlackjackView(db, q.get('station') ?? '', u.id); },
-  'POST /table/livebj/bet': (db, u, b) => tableGame(db, u) && LB.betLiveBlackjack(db, u.id, b.station, b.seat, b.wager, { minWager: b.minWager, minTier: b.minTier }),
+  'POST /table/livebj/bet': (db, u, b) => tableGame(db, u) && LB.betLiveBlackjack(db, u.id, b.station, b.seat, b.wager, { minWager: b.minWager, minTier: b.minTier, bjPays: b.bjPays }),
   'POST /table/livebj/act': (db, u, b) => LB.actLiveBlackjack(db, u.id, b.station, b.action),
   'POST /table/livebj/leave': (db, u, b) => LB.leaveLiveBlackjack(db, u.id, b.station),
   'POST /coinflip/challenge': (db, u, b) => tableGame(db, u) && TB.challengeCoinflip(db, u.id, b.to, b.side, b.wager),

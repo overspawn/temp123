@@ -55,3 +55,14 @@ test('live blackjack: VIP tables check the minimum bet and tier', () => {
   assert.throws(() => LB.betLiveBlackjack(db, a.id, 'gold1', 1, 5000, { minTier: 'Gold' }), /for Gold members and up/);
   LB.betLiveBlackjack(db, a.id, 'bronze1', 1, 5000, { minTier: 'Bronze', minWager: 2500 });
 });
+
+test('live blackjack: lounge tables pay 3:2 on a blackjack', () => {
+  const db = openDb(); const a = player(db, 'ta');
+  // find a seed-independent check: the payout multiple is stored on the round and used for its exposure
+  LB.betLiveBlackjack(db, a.id, 'lounge1', 1, 1000, { bjPays: 2.5 }, 1);
+  const r = db.prepare("SELECT * FROM livebj_rounds WHERE station = 'lounge1'").get();
+  assert.equal(r.bj_mult, 2.5);
+  assert.equal(r.exposure, 2500);
+  assert.equal(LB.liveBlackjackView(db, 'lounge1', a.id, 2).round.blackjackPays, '3:2');
+  assert.throws(() => LB.betLiveBlackjack(db, a.id, 'x', 1, 1000, { bjPays: 3 }), /6:5/);
+});
