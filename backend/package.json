@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env --experimental-sqlite src/server.js",
-    "test": "node --experimental-sqlite --test test/*.test.js"
+    "test": "RESERVE_START=100000000000 node --experimental-sqlite --test test/*.test.js"
   },
   "dependencies": {
     "ethers": "^6.17.0"

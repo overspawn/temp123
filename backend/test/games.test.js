@@ -124,8 +124,12 @@ test('jackpot: countdown, weighted winner, house cut, refund when alone, coins c
   for (const u of [a, b, c]) assert.equal(bal(db, u), ledgerSum(db, u));
 });
 
-test('max payout cap holds', () => {
+test('a bet that could pay more than the max payout is refused up front, never paid short', () => {
   const db = openDb(); const u = player(db, 'cap');
-  const r = L.placeBet(db, u.id, 'x', 100, () => ({ payout: 10 ** 12, result: 'big' }));
-  assert.equal(r.payout, config.maxPayout);
+  const before = bal(db, u);
+  assert.throws(() => L.placeBet(db, u.id, 'x', 100, Object.assign(() => ({ payout: 10 ** 12, result: 'big' }), { maxMultiplier: 10 ** 10 })), /most a single bet can win/);
+  assert.equal(bal(db, u), before);
+  // a game paying more than it declared is a bug: refused, nothing moves
+  assert.throws(() => L.placeBet(db, u.id, 'x', 100, Object.assign(() => ({ payout: 300, result: 'x' }), { maxMultiplier: 2 })), /above its declared maximum/);
+  assert.equal(bal(db, u), before);
 });

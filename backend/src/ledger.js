@@ -1,6 +1,8 @@
 import { config } from './config.js';
 import { newSeed, hashSeed } from './fair.js';
 import { deriveAddress } from './hd.js';
+import { payoutAt } from './fair.js';
+import { assertCovered, coveredMultiplier, paidRoom, paidPart, ReserveError } from './reserve.js';
 
 // Run fn atomically. Nested calls join the outer transaction.
 let depth = 0;
@@ -189,16 +191,21 @@ export function checkWager(wager) {
 }
 
 // One-shot games (coinflip, roulette): debit, play, credit, record, all atomically.
-// play(user) -> { payout, result }
+// play(user) -> { payout, result }; play.maxMultiplier = the most the bet can pay (checked against the
+// reserve before anything happens, see reserve.js). The payout is paid in full, never cut down.
 export function placeBet(db, userId, game, wager, play) {
   checkWager(wager);
+  if (!(play.maxMultiplier > 0)) throw new Error(`${game}: no maximum multiplier declared`);
   return tx(db, () => {
     const u = userById(db, userId);
     assertCanPlay(u);
     if (u.balance < wager) throw new Error('insufficient balance');
-    const out = play(u);
-    const payout = Math.min(out.payout, config.maxPayout);
     const promo = takeWager(db, u, wager, game);
+    const most = payoutAt(wager, play.maxMultiplier);
+    assertCovered(db, wager, wager - promo, most);
+    const out = play(u);
+    if (out.payout > most) throw new Error(`${game}: payout above its declared maximum`);
+    const payout = out.payout;
     db.prepare('UPDATE users SET nonce = nonce + 1 WHERE id = ?').run(userId);
     credit(db, userId, payout, promoShare(payout, wager, promo), 'win', game);
     recordBet(db, u, game, wager, payout, out.result, u.nonce, hashSeed(u.server_seed), u.client_seed, promo);
@@ -206,8 +213,10 @@ export function placeBet(db, userId, game, wager, play) {
   });
 }
 
-// Multi-step games (crash, mines): take the wager and open a round.
-// makeState(user) -> initial state object (uses user's seeds + nonce).
+// Multi-step games (crash, mines, blackjack): take the wager and open a round.
+// makeState(user, cover) -> initial state object (uses user's seeds + nonce). cover = the highest multiplier
+// the reserve covers for this bet (0: none). The state must set maxMult, the most the round can pay out;
+// that worst case is kept on the round as exposure until it settles.
 export function openRound(db, userId, game, wager, makeState) {
   checkWager(wager);
   return tx(db, () => {
@@ -216,24 +225,35 @@ export function openRound(db, userId, game, wager, makeState) {
     if (db.prepare("SELECT 1 FROM rounds WHERE user_id = ? AND game = ? AND status = 'open'").get(userId, game))
       throw new Error(`you already have a ${game} round in progress`);
     if (u.balance < wager) throw new Error('insufficient balance');
-    const state = makeState(u);
     const promo = takeWager(db, u, wager, game);
+    const state = makeState(u, coveredMultiplier(db, wager, wager - promo, Infinity, 1));
+    if (!(state.maxMult >= 1)) throw new Error(`${game}: no maximum multiplier set`);
+    const most = payoutAt(wager, state.maxMult);
+    assertCovered(db, wager, wager - promo, most);
     db.prepare('UPDATE users SET nonce = nonce + 1 WHERE id = ?').run(userId);
-    const r = db.prepare(`INSERT INTO rounds (user_id,game,wager,state,status,created_ms,server_seed_hash,client_seed,nonce,promo)
-                          VALUES (?,?,?,?, 'open', ?,?,?,?,?)`)
-      .run(userId, game, wager, JSON.stringify(state), Date.now(), hashSeed(u.server_seed), u.client_seed, u.nonce, promo);
+    const r = db.prepare(`INSERT INTO rounds (user_id,game,wager,state,status,created_ms,server_seed_hash,client_seed,nonce,promo,exposure)
+                          VALUES (?,?,?,?, 'open', ?,?,?,?,?,?)`)
+      .run(userId, game, wager, JSON.stringify(state), Date.now(), hashSeed(u.server_seed), u.client_seed, u.nonce, promo, paidPart(most, wager, promo));
     return { roundId: Number(r.lastInsertRowid), balance: u.balance - wager, nonce: u.nonce };
   });
 }
 
 // Raise the stake of an open round (blackjack double or split). The extra coins follow the same
-// promo-first rule, and the round's promo part grows with them.
-export function addToRound(db, r, extra, ref) {
+// promo-first rule, and the round's promo part grows with them. newMost = the most the round can pay
+// after the raise: refused (nothing changes) if the reserve can't cover the extra risk.
+export function addToRound(db, r, extra, ref, newMost) {
   const u = userById(db, r.user_id);
   assertCanPlay(u);
+  if (newMost > config.maxPayout) throw new ReserveError('that would let this hand win more than the maximum payout');
   const promo = takeWager(db, u, extra, ref);
-  db.prepare('UPDATE rounds SET wager = wager + ?, promo = promo + ? WHERE id = ?').run(extra, promo, r.id);
-  r.wager += extra; r.promo += promo;
+  const wager = r.wager + extra, allPromo = r.promo + promo;
+  const exposure = paidPart(newMost, wager, allPromo);
+  const prev = db.prepare('SELECT exposure FROM rounds WHERE id = ?').get(r.id).exposure;
+  // the extra worst case, measured like a new bet with the extra paid stake
+  if (exposure > prev && exposure - prev > paidRoom(db, extra - promo))
+    throw new ReserveError("the house can't cover that right now: hit or stand instead");
+  db.prepare('UPDATE rounds SET wager = ?, promo = ?, exposure = ? WHERE id = ?').run(wager, allPromo, exposure, r.id);
+  r.wager = wager; r.promo = allPromo;
 }
 
 export function getRound(db, roundId, userId = null) {
@@ -251,10 +271,10 @@ export function settleRound(db, roundId, payout, result, finalState) {
   return tx(db, () => {
     const r = getRound(db, roundId);
     if (r.status !== 'open') return { already: true };
-    payout = Math.min(Math.max(0, Math.floor(payout)), config.maxPayout);
+    payout = Math.max(0, Math.floor(payout));
     const u = userById(db, r.user_id);
     credit(db, u.id, payout, promoShare(payout, r.wager, r.promo), 'win', r.game);
-    db.prepare("UPDATE rounds SET status = 'settled', state = ? WHERE id = ?").run(JSON.stringify(finalState ?? r.state), roundId);
+    db.prepare("UPDATE rounds SET status = 'settled', state = ?, exposure = 0 WHERE id = ?").run(JSON.stringify(finalState ?? r.state), roundId);
     recordBet(db, u, r.game, r.wager, payout, result, r.nonce, r.server_seed_hash, r.client_seed, r.promo);
     return { payout, balance: u.balance + payout };
   });

@@ -130,6 +130,7 @@ public final class CrashMenu extends Menu {
             r.roundId = res.get("roundId").getAsLong();
             r.growth = res.get("growthPerSec").getAsDouble();
             r.startLocal = System.currentTimeMillis();
+            club.blockbet.plugin.HouseLimit.tell(viewer, res);
             viewer.playSound(viewer.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.8f, 1.0f);
             run(r);
         }, err -> { ROUNDS.remove(viewer.getUniqueId()); Theme.send(viewer, Theme.LOSS.text(viewer, err)); drawAll(); });

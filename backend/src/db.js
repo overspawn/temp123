@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { config } from './config.js';
 
 export function openDb(path = ':memory:') {
   const db = new DatabaseSync(path);
@@ -179,12 +180,27 @@ export function openDb(path = ':memory:') {
     );
     CREATE INDEX IF NOT EXISTS tips_from ON tips(from_user, created_ms);
 
+    -- House reserve: the owners' starting capital and any later adjustments (scripts/reserve.js).
+    -- Append-only; key UNIQUE makes every entry apply exactly once. Deposits, balances and open bets
+    -- are not copied here: src/reserve.js derives the rest from the ledger.
+    CREATE TABLE IF NOT EXISTS reserve_events (
+      id INTEGER PRIMARY KEY,
+      key TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL CHECK (kind IN ('initial','adjust')),
+      amount INTEGER NOT NULL,
+      note TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS bets_user ON bets(user_id);
     CREATE INDEX IF NOT EXISTS bets_time ON bets(created_at);
     CREATE INDEX IF NOT EXISTS rounds_open ON rounds(status, game);
     CREATE INDEX IF NOT EXISTS jackpot_entries_round ON jackpot_entries(round_id);
   `);
   migrate(db);
+  // First start: record the configured starting reserve (once; RESERVE_START changes later are ignored).
+  if (config.reserve.start > 0)
+    db.prepare("INSERT OR IGNORE INTO reserve_events (key, kind, amount, note) VALUES ('initial', 'initial', ?, 'RESERVE_START')").run(Math.floor(config.reserve.start));
   return db;
 }
 
@@ -208,6 +224,10 @@ function migrate(db) {
     ['ref_milli', 'INTEGER NOT NULL DEFAULT 0'], ['ref_earned_milli', 'INTEGER NOT NULL DEFAULT 0'],
   ];
   for (const [col, type] of cols) if (!have.has(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
+
+  // Worst-case payout (paid coins) an open crash/mines/blackjack round can still make: the reserve counts it as exposure.
+  const rc = new Set(db.prepare('PRAGMA table_info(rounds)').all().map((c) => c.name));
+  if (!rc.has('exposure')) db.exec('ALTER TABLE rounds ADD COLUMN exposure INTEGER NOT NULL DEFAULT 0');
 
   // Jackpot pots per station ('menu' = the /jackpot menu; physical stations each have their own pot).
   // Deposits remember the ETH/USD price they were credited at (8 decimals) for auditing.

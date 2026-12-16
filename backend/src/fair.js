@@ -18,3 +18,6 @@ export function roll(serverSeed, clientSeed, nonce, cursor = 0) {
 export function payoutAt(wager, multiplier) {
   return Math.floor((wager * Math.round(multiplier * 100)) / 100);
 }
+
+// Tag a one-shot game's play function with the most it can pay per coin bet (placeBet checks it against the reserve).
+export const withMax = (maxMultiplier, play) => Object.assign(play, { maxMultiplier });

@@ -1,4 +1,5 @@
 import { payoutAt, roll } from '../fair.js';
+import { ReserveError } from '../reserve.js';
 import { openRound, getRound, saveRoundState, settleRound, addToRound, tx } from '../ledger.js';
 
 // Blackjack against the house. Rules (about 2% house edge with good play):
@@ -75,8 +76,9 @@ function finish(db, r) {
 // physical = played at an in-world blackjack table instead of the /blackjack menu (same game, same odds).
 export function startBlackjack(db, userId, wager, physical = false) {
   return tx(db, () => {
-    const o = openRound(db, userId, 'blackjack', wager, (u) => {
-      const s = { shoe: shoe(u), pos: 0, hands: [], dealer: [], active: 0, ...(physical ? { physical: 1 } : {}) };
+    const o = openRound(db, userId, 'blackjack', wager, (u, cover) => {
+      if (cover < 2.2) throw new ReserveError("the house can't cover that bet right now: try a smaller bet");
+      const s = { maxMult: 2.2, shoe: shoe(u), pos: 0, hands: [], dealer: [], active: 0, ...(physical ? { physical: 1 } : {}) };
       const p = [draw(s)]; s.dealer.push(draw(s)); p.push(draw(s)); s.dealer.push(draw(s));
       s.hands.push({ cards: p, bet: wager, done: false });
       return s;
@@ -116,12 +118,12 @@ export function actBlackjack(db, roundId, userId, action) {
       h.done = true;
     } else if (action === 'double') {
       if (!v.canDouble) throw new Error('you can only double on your first two cards');
-      addToRound(db, r, h.bet, 'blackjack');
+      addToRound(db, r, h.bet, 'blackjack', 2 * (s.hands.reduce((a, x) => a + x.bet, 0) + h.bet));
       h.bet *= 2; h.doubled = true;
       h.cards.push(draw(s)); h.done = true;
     } else if (action === 'split') {
       if (!v.canSplit) throw new Error('you can only split a pair, once');
-      addToRound(db, r, h.bet, 'blackjack');
+      addToRound(db, r, h.bet, 'blackjack', 2 * (s.hands.reduce((a, x) => a + x.bet, 0) + h.bet));
       const aces = h.cards[0] % 13 === 0;
       const second = { cards: [h.cards.pop(), draw(s)], bet: h.bet, done: aces };
       h.cards.push(draw(s)); h.done = aces;

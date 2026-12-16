@@ -4,6 +4,7 @@ import { tx, assertCanPlay, checkWager, recordBet, takeWager, credit, promoShare
 import { colorOf, PAYOUT } from './roulette.js';
 import { crashPoint, multiplierAt, msToReach } from './crash.js';
 import { STATION_RE } from './jackpot.js';
+import { available, assertRoundCovered, coveredMultiplier, paidPart, ReserveError } from '../reserve.js';
 
 // Physical (in-world) tables. Each station runs one shared round at a time.
 //   roulette: the first bet opens a betting window; everyone's bets ride on the same spin.
@@ -33,7 +34,7 @@ function newRound(db, game, station, now, status = 'betting') {
 // Pay one table bet (payout may be 0) and record it. Idempotent per bet.
 function settleTableBet(db, round, bet, payout, result) {
   if (bet.status !== 'open') return;
-  payout = Math.min(Math.max(0, Math.floor(payout)), config.maxPayout);
+  payout = Math.max(0, Math.floor(payout));
   credit(db, bet.user_id, payout, promoShare(payout, bet.wager, bet.promo), 'win', `table:${round.game}:${round.id}`);
   db.prepare("UPDATE table_bets SET status = 'settled', payout = ? WHERE id = ?").run(payout, bet.id);
   recordBet(db, user(db, bet.user_id), round.game, bet.wager, payout, result, round.id, hashSeed(round.server_seed), 'table:' + round.station, bet.promo);
@@ -58,8 +59,10 @@ export function betTableRoulette(db, userId, station, color, wager, now = Date.n
     let r = live(db, station, 'roulette');
     if (!r) r = newRound(db, 'roulette', station, now);
     if (!r.starts_ms) { db.prepare('UPDATE table_rounds SET starts_ms = ? WHERE id = ?').run(now + T().rouletteBetSec * 1000, r.id); }
+    const before = available(db);
     const promo = debit(db, user(db, userId), wager, 'table:roulette:' + r.id);
     db.prepare("INSERT INTO table_bets (round_id,user_id,wager,choice,status,created_ms,promo) VALUES (?,?,?,?, 'open', ?, ?)").run(r.id, userId, wager, color, now, promo);
+    assertRoundCovered(db, r.id, before, wager * PAYOUT[color]);
     return { roundId: r.id, ...tableView(db, station, 'roulette', userId, now) };
   });
 }
@@ -109,8 +112,10 @@ export function betTableHorses(db, userId, station, lane, wager, now = Date.now(
     if (r && r.status === 'running') throw new Error('this race is running; bet on the next one');
     if (!r) r = newRound(db, 'horses', station, now);
     if (!r.starts_ms) db.prepare('UPDATE table_rounds SET starts_ms = ? WHERE id = ?').run(now + T().horsesBetSec * 1000, r.id);
+    const before = available(db);
     const promo = debit(db, user(db, userId), wager, 'table:horses:' + r.id);
     db.prepare("INSERT INTO table_bets (round_id,user_id,wager,choice,status,created_ms,promo) VALUES (?,?,?,?, 'open', ?, ?)").run(r.id, userId, wager, String(lane), now, promo);
+    assertRoundCovered(db, r.id, before, payoutAt(wager, horseOdds(horseSeq(db, station, r.id))[lane].multiplier));
     return { roundId: r.id, ...tableView(db, station, 'horses', userId, now) };
   });
 }
@@ -143,10 +148,16 @@ export function betTableCrash(db, userId, station, wager, auto = null, now = Dat
     if (!r) r = newRound(db, 'crash', station, now);
     if (db.prepare("SELECT 1 FROM table_bets WHERE round_id = ? AND user_id = ?").get(r.id, userId)) throw new Error('you are already in this round');
     if (!r.starts_ms) db.prepare('UPDATE table_rounds SET starts_ms = ? WHERE id = ?').run(now + T().crashBetSec * 1000, r.id);
+    const before = available(db);
     const promo = debit(db, user(db, userId), wager, 'table:crash:' + r.id);
+    // cashes out at the player's auto cash-out, or sooner at the highest multiplier the reserve covers
+    const top = Math.min(coveredMultiplier(db, wager, wager - promo, Infinity, 1), config.crash.maxMultiplier);
+    if (top < 1.01) throw new ReserveError("the house can't cover that bet right now: try a smaller bet");
+    const cap = Math.min(auto ? Math.floor(auto * 100) / 100 : top, top);
     db.prepare("INSERT INTO table_bets (round_id,user_id,wager,auto,status,created_ms,promo) VALUES (?,?,?,?, 'open', ?, ?)")
-      .run(r.id, userId, wager, auto ? Math.floor(auto * 100) / 100 : null, now, promo);
-    return { roundId: r.id, ...tableView(db, station, 'crash', userId, now) };
+      .run(r.id, userId, wager, cap, now, promo);
+    assertRoundCovered(db, r.id, before, payoutAt(wager, cap));
+    return { roundId: r.id, maxMultiplier: cap, ...tableView(db, station, 'crash', userId, now) };
   });
 }
 
@@ -165,7 +176,7 @@ export function cashOutTableCrash(db, userId, station, now = Date.now()) {
     const m = multiplierAt(elapsed);
     db.prepare('UPDATE table_bets SET cashout = ? WHERE id = ?').run(m, b.id);
     settleTableBet(db, r, b, payoutAt(b.wager, m), `cashed ${m}x`);
-    return { multiplier: m, payout: Math.min(payoutAt(b.wager, m), config.maxPayout), balance: user(db, userId).balance };
+    return { multiplier: m, payout: payoutAt(b.wager, m), balance: user(db, userId).balance };
   });
 }
 
@@ -295,4 +306,30 @@ export function assertNotPhysical(db, userId) {
 }
 export function assertNotMenu(db, userId) {
   if (menuActive(db, userId)) throw new Error('finish your game in the /casino menu first');
+}
+
+// ------------------------------------------------------------------ exposure (for the house reserve)
+
+// Every live roulette, crash and horse round's worst case in paid coins: the most its open bets could
+// pay out together (roulette and horses: the worst single result; crash: everyone at their cash-out cap),
+// and the paid stakes riding on it. Coinflip tables are player vs player: the house risks nothing.
+export function liveTableExposure(db) {
+  const out = [];
+  for (const r of db.prepare("SELECT * FROM table_rounds WHERE status IN ('betting','running') AND game IN ('roulette','crash','horses')").all()) {
+    const bets = betsOf(db, r.id).filter((b) => b.status === 'open');
+    if (!bets.length) continue;
+    const pay = {};
+    let worst = 0;
+    if (r.game === 'crash') worst = bets.reduce((a, b) => a + paidPart(payoutAt(b.wager, b.auto ?? config.crash.maxMultiplier), b.wager, b.promo), 0);
+    else {
+      const odds = r.game === 'horses' ? horseOdds(horseSeq(db, r.station, r.id)) : null;
+      for (const b of bets) {
+        const gross = r.game === 'roulette' ? b.wager * PAYOUT[b.choice] : payoutAt(b.wager, odds[Number(b.choice)].multiplier);
+        pay[b.choice] = (pay[b.choice] ?? 0) + paidPart(gross, b.wager, b.promo);
+      }
+      worst = Math.max(0, ...Object.values(pay));
+    }
+    out.push({ roundId: r.id, game: r.game, station: r.station, worst, paidStakes: bets.reduce((a, b) => a + b.wager - b.promo, 0) });
+  }
+  return out;
 }

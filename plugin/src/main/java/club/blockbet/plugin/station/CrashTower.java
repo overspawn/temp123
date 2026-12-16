@@ -92,6 +92,7 @@ public final class CrashTower extends Station {
             plugin.api().then(plugin.api().post(pl, "/table/crash/bet", body), r -> {
                 Theme.send(pl, Theme.MUTED.text(pl, "You're in: " + Fmt.coins(wager) + " coins" + (a > 0 ? ", auto cash-out at " + Fmt.mult(a) : "") + ". Click the pad to cash out once it launches."));
                 pl.playSound(pl.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.3f);
+                club.blockbet.plugin.HouseLimit.tell(pl, r);
                 state = r; stateAt = System.currentTimeMillis(); lastPollMs = 0;
             }, err -> Theme.send(pl, Theme.LOSS.text(pl, CoinflipTable.cap(err))));
         }).open();

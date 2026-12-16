@@ -1,4 +1,4 @@
-import { roll, payoutAt } from '../fair.js';
+import { roll, payoutAt, withMax } from '../fair.js';
 
 // 16-row plinko: the ball bounces left or right at each row and lands in one of 17 bins.
 // Bin k (number of right bounces) has probability C(16,k)/65536. Same shape as the common 16-row
@@ -19,10 +19,10 @@ export function plinkoPath(serverSeed, clientSeed, nonce) {
 
 export function plinko(risk, wager) {
   if (!(risk in TABLES)) throw new Error('risk must be low, medium or high');
-  return (u) => {
+  return withMax(Math.max(...TABLES[risk]), (u) => {
     const path = plinkoPath(u.server_seed, u.client_seed, u.nonce);
     const bin = path.reduce((a, b) => a + b, 0);
     const multiplier = TABLES[risk][bin];
     return { payout: payoutAt(wager, multiplier), result: `bin ${bin} ${risk} ${multiplier}x`, path, bin, risk, multiplier, table: TABLES[risk] };
-  };
+  });
 }

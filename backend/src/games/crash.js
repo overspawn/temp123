@@ -2,6 +2,7 @@ import { payoutAt } from '../fair.js';
 import { config } from '../config.js';
 import { roll } from '../fair.js';
 import { openRound, getRound, settleRound } from '../ledger.js';
+import { ReserveError } from '../reserve.js';
 
 const G = () => config.crash.growthPerSec;
 
@@ -17,17 +18,21 @@ export const msToReach = (m) => (Math.log(m) / G()) * 1000;
 export function startCrash(db, userId, wager, autoCashout = null) {
   if (autoCashout !== null && !(autoCashout >= 1.01 && autoCashout <= config.crash.maxMultiplier))
     throw new Error(`auto cash-out must be between 1.01x and ${config.crash.maxMultiplier}x`);
-  const r = openRound(db, userId, 'crash', wager, (u) => ({
-    crash: crashPoint(roll(u.server_seed, u.client_seed, u.nonce)),
-    auto: autoCashout ? Math.floor(autoCashout * 100) / 100 : null,
-  }));
-  return { ...r, growthPerSec: G(), autoCashout };
+  // The round cashes out at maxMult at the latest: the player's auto cash-out, or the highest multiplier
+  // the house reserve covers for this bet if that is lower (told to the player before the rocket flies).
+  const r = openRound(db, userId, 'crash', wager, (u, cover) => {
+    const top = Math.min(cover, config.crash.maxMultiplier);
+    if (top < 1.01) throw new ReserveError("the house can't cover that bet right now: try a smaller bet");
+    const auto = autoCashout ? Math.floor(autoCashout * 100) / 100 : null;
+    return { crash: crashPoint(roll(u.server_seed, u.client_seed, u.nonce)), auto, maxMult: Math.min(auto ?? top, top) };
+  });
+  return { ...r, growthPerSec: G(), autoCashout, maxMultiplier: getRound(db, r.roundId).state.maxMult };
 }
 
 // Settle if the outcome is already decided at time `now`. Returns the public view.
 export function crashStatus(db, roundId, userId, now = Date.now()) {
   const r = getRound(db, roundId, userId);
-  const { crash, auto } = r.state;
+  const { crash } = r.state, auto = r.state.maxMult ?? r.state.auto;   // cashes out at the cap at the latest
   const elapsed = now - r.created_ms;
   if (r.status === 'open') {
     if (auto && auto <= crash && elapsed >= msToReach(auto)) {

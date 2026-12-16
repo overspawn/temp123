@@ -94,6 +94,14 @@ WATCHER_START_BLOCK=$START_BLOCK
 # Encrypted off-box backups (docs/BACKUPS.md). Pick a long passphrase, keep it in a password manager, then uncomment:
 # BACKUP_PASSPHRASE=
 # BACKUP_UPLOAD_CMD=rclone copy "\$BACKUP_FILE" b2:blockbet-backups
+
+# House reserve (docs/RESERVE.md): the house's own starting money in units (100 units = 1 coin = \$1),
+# recorded once on first start. Paid-coin bets are refused until it is set. Example: 25,000 coins:
+# RESERVE_START=2500000
+
+# Read-only Telegram bot for the owners (docs/RESERVE.md):
+# TELEGRAM_BOT_TOKEN=
+# TELEGRAM_ADMIN_IDS=
 EOF
   umask 022
   ok "saved $ENV_FILE (only root can read it). Watching deposits from block $START_BLOCK."

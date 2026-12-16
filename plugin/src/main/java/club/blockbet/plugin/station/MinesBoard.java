@@ -101,6 +101,7 @@ public final class MinesBoard extends Station {
                     claim(pl, s);
                     pl.playSound(pl.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.0f);
                     Theme.send(pl, Theme.MUTED.text(pl, "Mines: " + count + " TNT hidden in the wall. Click stone to mine it."));
+                    club.blockbet.plugin.HouseLimit.tell(pl, s);
                 }, err -> { busy = false; Theme.send(pl, Theme.LOSS.text(pl, CoinflipTable.cap(err))); });
             }).open();
         }, err -> { busy = false; Theme.send(p, Theme.LOSS.text(p, CoinflipTable.cap(err))); });

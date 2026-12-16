@@ -1,4 +1,4 @@
-import { roll, payoutAt } from '../fair.js';
+import { roll, payoutAt, withMax } from '../fair.js';
 
 // Keno: 40 numbers, the player picks 1-10, 10 are drawn. Pays by risk level, picks and hits.
 // Tables return 95.6-96% for every risk and pick count (4% house edge), top payout capped at 1000x.
@@ -58,11 +58,11 @@ export function keno(picks, risk, wager) {
   const set = new Set(picks);
   if (set.size !== picks.length || picks.some((p) => !Number.isInteger(p) || p < 1 || p > NUMBERS)) throw new Error('numbers must be 1 to 40, each once');
   const table = TABLES[risk][picks.length - 1];
-  return (u) => {
+  return withMax(Math.max(...table), (u) => {
     const drawn = kenoDraw(u);
     const hits = drawn.filter((d) => set.has(d)).length;
     const m = table[hits] ?? 0;
     return { payout: m ? payoutAt(wager, m) : 0, result: `${hits}/${picks.length} hits ${risk} ${m}x drawn ${drawn.join(',')}`,
              drawn, picks: [...picks].sort((a, b) => a - b), hits, multiplier: m, risk, table, win: m > 0 };
-  };
+  });
 }

@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import { roll, payoutAt } from '../fair.js';
+import { roll, payoutAt, withMax } from '../fair.js';
 
 // One-shot games against the house, settled through placeBet like coinflip and plinko.
 // Every result comes from roll(server_seed, client_seed, nonce[, i]), so it can be checked with /fair.
@@ -18,11 +18,11 @@ export function dice(target, side, wager) {
   if (typeof target !== 'number' || !Number.isFinite(target) || Math.abs(Math.round(target * 100) - target * 100) > 1e-6 || target < 2 || target > 98)
     throw new Error('target must be between 2.00 and 98.00');
   const m = diceMultiplier(target, side);
-  return (u) => {
+  return withMax(m, (u) => {
     const r = Math.floor(roll(u.server_seed, u.client_seed, u.nonce) * 10000) / 100;   // 0.00 .. 99.99
     const win = side === 'under' ? r < target : r > target;
     return { payout: win ? payoutAt(wager, m) : 0, result: `${r.toFixed(2)} ${side} ${target} (${m}x)`, roll: r, target, side, multiplier: m, win };
-  };
+  });
 }
 
 // ------------------------------------------------------------------ limbo
@@ -34,11 +34,11 @@ export function limboPoint(x) {
 export function limbo(target, wager) {
   if (typeof target !== 'number' || !Number.isFinite(target) || target < 1.01 || target > config.limbo.max || Math.abs(Math.round(target * 100) - target * 100) > 1e-6)
     throw new Error(`target must be 1.01x to ${config.limbo.max}x (2 decimals)`);
-  return (u) => {
+  return withMax(target, (u) => {
     const point = limboPoint(roll(u.server_seed, u.client_seed, u.nonce));
     const win = point >= target;
     return { payout: win ? payoutAt(wager, target) : 0, result: `${point}x vs ${target}x`, point, target, multiplier: target, win };
-  };
+  });
 }
 
 // ------------------------------------------------------------------ slots
@@ -65,9 +65,9 @@ export function slotsMultiplier([a, b, c]) {
 }
 
 export function slots(wager) {
-  return (u) => {
+  return withMax(Math.max(...Object.values(THREE), TWO_DIAMONDS, PAIR, ONE_DIAMOND), (u) => {
     const reels = [1, 2, 3].map((i) => stop(roll(u.server_seed, u.client_seed, u.nonce, i)));
     const m = slotsMultiplier(reels);
     return { payout: m ? payoutAt(wager, m) : 0, result: `${reels.join(' ')} ${m}x`, reels, multiplier: m, win: m > 0 };
-  };
+  });
 }

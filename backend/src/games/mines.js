@@ -2,6 +2,7 @@ import { payoutAt } from '../fair.js';
 import { config } from '../config.js';
 import { roll } from '../fair.js';
 import { openRound, getRound, saveRoundState, settleRound, tx } from '../ledger.js';
+import { ReserveError } from '../reserve.js';
 
 export const TILES = 25;
 
@@ -24,14 +25,21 @@ export function minesMultiplier(mines, k) {
 
 const view = (r, extra = {}) => ({
   roundId: r.id, wager: r.wager, mines: r.state.count, revealed: r.state.revealed,
-  physical: !!r.state.physical, multiplier: minesMultiplier(r.state.count, r.state.revealed.length),
+  physical: !!r.state.physical, maxPicks: r.state.maxPicks ?? TILES - r.state.count, multiplier: minesMultiplier(r.state.count, r.state.revealed.length),
   nextMultiplier: minesMultiplier(r.state.count, r.state.revealed.length + 1), ...extra,
 });
 
 // physical = played on an in-world mines board instead of the /mines menu (same game, same odds).
 export function startMines(db, userId, wager, count, physical = false) {
   if (!Number.isInteger(count) || count < 1 || count > 24) throw new Error('mines must be 1 to 24');
-  const r = openRound(db, userId, 'mines', wager, (u) => ({ count, mines: placeMines(u, count), revealed: [], ...(physical ? { physical: 1 } : {}) }));
+  // maxPicks: the round cashes out after this many safe tiles: all of them, or fewer if the house reserve
+  // only covers a lower multiplier for this bet (told to the player before the first pick).
+  const r = openRound(db, userId, 'mines', wager, (u, cover) => {
+    let maxPicks = 0;
+    while (maxPicks < TILES - count && minesMultiplier(count, maxPicks + 1) <= cover) maxPicks++;
+    if (!maxPicks) throw new ReserveError("the house can't cover that bet right now: try a smaller bet or fewer mines");
+    return { count, mines: placeMines(u, count), revealed: [], maxPicks, maxMult: minesMultiplier(count, maxPicks), ...(physical ? { physical: 1 } : {}) };
+  });
   return { ...view(getRound(db, r.roundId)), balance: r.balance };
 }
 
@@ -52,7 +60,7 @@ export function revealMine(db, roundId, userId, tile) {
     }
     r.state.revealed.push(tile);
     saveRoundState(db, r.id, r.state);
-    if (r.state.revealed.length === TILES - r.state.count) return cashOutMines(db, roundId, userId);
+    if (r.state.revealed.length >= (r.state.maxPicks ?? TILES - r.state.count)) return cashOutMines(db, roundId, userId);
     return view(r, { safe: true });
   });
 }

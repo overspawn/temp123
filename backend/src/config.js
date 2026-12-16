@@ -31,8 +31,32 @@ export const config = {
   // Amounts below are in units (100 units = 1 coin = $1): 0.10 coins minimum bet, 1,000 coins maximum.
   minBet: num('MIN_BET', 10),
   maxBet: num('MAX_BET', 100_000),
-  // Largest single payout any game may make.
+  // Largest single payout any game may make. Bets that could pay more are refused before they are
+  // taken (crash and mines state a lower top multiplier instead); a win is never cut down afterwards.
   maxPayout: num('MAX_PAYOUT', 10_000_000),
+
+  // House reserve (src/reserve.js). RESERVE_START: the house's own starting capital in units, recorded once
+  // the first time the database opens (later changes: scripts/reserve.js adjust). Paid-coin bets are only
+  // accepted while the reserve covers them: one bet may risk at most betShare of the available capital,
+  // one shared table round (roulette, crash, horses) at most roundShare, and available capital may never
+  // drop below floor. Promo coins never touch the reserve.
+  reserve: {
+    start: num('RESERVE_START', 0),
+    betShare: num('RESERVE_BET_SHARE', 0.02),
+    roundShare: num('RESERVE_ROUND_SHARE', 0.05),
+    floor: num('RESERVE_FLOOR', 0),
+  },
+
+  // Private, read-only Telegram bot for the owners (src/telegram.js). Off unless a token is set.
+  // Alerts go to every admin id. Amounts in units.
+  telegram: {
+    token: env.TELEGRAM_BOT_TOKEN ?? '',
+    admins: (env.TELEGRAM_ADMIN_IDS ?? '').split(',').map((s) => s.trim()).filter((s) => /^\d+$/.test(s)),
+    lowReserve: num('ALERT_LOW_RESERVE', 500_000),           // available capital below 5,000 coins
+    bigPayout: num('ALERT_BIG_PAYOUT', 100_000),             // one bet winning 1,000+ coins of paid money
+    exposureShare: num('ALERT_EXPOSURE_SHARE', 0.25),        // open bets could take 25%+ of available capital
+    repeatMs: num('ALERT_REPEAT_MIN', 60) * 60_000,
+  },
 
   // House edge per game. Roulette's edge comes from the single zero (1/37).
   edge: { coinflip: 0.04, roulette: 1 / 37, crash: 0.04, mines: 0.04, jackpot: 0.04, plinko: 0.04, blackjack: 0.02, dice: 0.04, limbo: 0.04, slots: 0.04, keno: 0.04, horses: 0.04 },  // blackjack: 6:5, H17, rules-based

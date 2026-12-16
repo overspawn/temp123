@@ -158,6 +158,7 @@ public final class MinesMenu extends Menu {
             order.clear();
             apply(r);
             balance();
+            club.blockbet.plugin.HouseLimit.tell(viewer, r);
             viewer.playSound(viewer.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.0f);
         }, err -> { busy = false; Theme.send(viewer, Theme.LOSS.text(viewer, err)); });
     }

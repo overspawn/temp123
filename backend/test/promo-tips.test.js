@@ -22,7 +22,7 @@ function player(db, name, paid = 0, { ageDays = 2 } = {}) {
 }
 const get = (db, u) => db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
 const promoGrant = (db, u, units, reason = 'advertisement') => grantPromo(db, config, u.mc_uuid, u.name, units, reason);
-const fixed = (payout) => () => ({ payout, result: 'fixed' });
+const fixed = (payout) => Object.assign(() => ({ payout, result: 'fixed' }), { maxMultiplier: 5 });   // test stand-in: pays up to 5x
 
 // Books must balance for every user: the ledger adds up to the balance, its promo column to promo_balance.
 function audit(db) {
@@ -65,7 +65,7 @@ test('crash/mines rounds and table bets carry their promo share to settlement an
   const db = openDb();
   const a = player(db, 'Cal', 1000);
   promoGrant(db, a, 1000);
-  const r = L.openRound(db, a.id, 'mines', 1000, () => ({}));   // all promo
+  const r = L.openRound(db, a.id, 'mines', 1000, () => ({ maxMult: 2 }));   // all promo
   L.settleRound(db, r.roundId, 2500, 'cashed', {});
   assert.equal(get(db, a).promo_balance, 2500);                // a promo-only wager pays promo only
   const now = Date.now();

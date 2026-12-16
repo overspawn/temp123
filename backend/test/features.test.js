@@ -21,7 +21,7 @@ function player(db, uuid, coins = 1_000_000) {
   if (coins) L.creditDeposit(db, u.id, 'seed-' + uuid, BigInt(coins) * 10n ** 12n, PRICE);
   return u;
 }
-const fixed = (payout) => () => ({ payout, result: 'fixed' });
+const fixed = (payout) => Object.assign(() => ({ payout, result: 'fixed' }), { maxMultiplier: 5 });   // test stand-in: pays up to 5x
 
 test('tiers and rakeback accrue from wagering and can be claimed once', () => {
   const db = openDb(); const u = player(db, 't1', 10_000_000);

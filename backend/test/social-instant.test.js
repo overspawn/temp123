@@ -15,7 +15,7 @@ function player(db, name, units = 10_000_000) {
   return u;
 }
 const get = (db, u) => db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
-const fixed = (payout) => () => ({ payout, result: 'fixed' });
+const fixed = (payout) => Object.assign(() => ({ payout, result: 'fixed' }), { maxMultiplier: 5 });   // test stand-in: pays up to 5x
 
 test('slots return just under 96% (exact, over every reel combination)', () => {
   const T = WEIGHTS.reduce((a, b) => a + b, 0);

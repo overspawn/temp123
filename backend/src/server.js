@@ -22,6 +22,8 @@ import { dice, limbo, slots } from './games/instant.js';
 import { keno, TABLES as KENO_TABLES } from './games/keno.js';
 import { settleRace, raceView, setReferrer, claimReferral, referralView, rainDrop } from './social.js';
 import { startBackups } from './backup.js';
+import { reserveState } from './reserve.js';
+import { startTelegram } from './telegram.js';
 
 // Every route the API has. There is deliberately no withdraw, cash-out, sell or "set balance" route,
 // no route can create coins, and every /admin route is read-only (GET). The one way coins move between
@@ -171,5 +173,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   setInterval(() => { try { settleJackpot(db); sweepCrash(db); TB.settleTables(db); } catch (e) { console.error('games:', e.message); } }, 1000);
   setInterval(() => { try { const r = settleRace(db); if (r) console.log('race paid:', JSON.stringify(r)); } catch (e) { console.error('race:', e.message); } }, 60_000);
   startBackups(db, config.backup);
+  const rs = reserveState(db);
+  if (rs.start + rs.adjustments <= 0) console.warn('No house reserve recorded (RESERVE_START): paid-coin bets are refused until the reserve covers them');
+  console.log(`reserve: total ${rs.total}, owed ${rs.liabilities}, available ${rs.available} (units)`);
+  startTelegram(db);
   createApp(db).listen(config.port, config.host, () => console.log(`BlockBet API on ${config.host}:${config.port}`));
 }
