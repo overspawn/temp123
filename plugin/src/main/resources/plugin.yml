@@ -9,7 +9,7 @@ commands:
     description: Open the casino
     aliases: [games]
   coinflip:
-    description: Play coinflip
+    description: Play coinflip, or /coinflip <player> to challenge someone
     aliases: [cf]
   crash:
     description: Play crash

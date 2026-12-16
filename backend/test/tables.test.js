@@ -167,3 +167,29 @@ test('table RTP is the same as the menu games (roulette and crash)', () => {
   assert.ok(paid / wag > 0.90 && paid / wag < 1.04, 'roulette ' + paid / wag);
   assert.equal(bal(db, a), ledgerSum(db, a));
 });
+
+test('coinflip duel: only the named player can take it, decline and expiry refund', () => {
+  const db = openDb(); const a = player(db, 'da'), b = player(db, 'db'), c = player(db, 'dc');
+  const t = 5_000_000;
+  const a0 = bal(db, a), b0 = bal(db, b);
+  const ch = call(db, a, 'POST /coinflip/challenge', { to: 'DB', side: 'heads', wager: 1000 });
+  assert.equal(ch.to.name, 'DB');
+  assert.equal(bal(db, a), a0 - 1000);
+  assert.throws(() => call(db, c, 'POST /coinflip/accept', { from: 'DA' }), /no challenge/);
+  assert.throws(() => call(db, a, 'POST /coinflip/challenge', { to: 'DA', side: 'heads', wager: 1000 }), /yourself/);
+  const r = call(db, b, 'POST /coinflip/accept', { from: 'DA' });
+  const prize = Math.floor(2000 * (1 - config.edge.coinflip));
+  const won = r.result === 'heads' ? a : b;
+  assert.equal(r.winner.name, won.name); assert.equal(r.prize, prize);
+  assert.equal(bal(db, a) + bal(db, b), a0 + b0 - 2000 + prize);
+  assert.ok(bal(db, won) > (won === a ? a0 : b0));
+  // decline by the player challenged, and expiry, both give the stake back
+  call(db, a, 'POST /coinflip/challenge', { to: 'DC', side: 'tails', wager: 500 });
+  const a1 = bal(db, a);
+  call(db, c, 'POST /coinflip/decline', { with: 'DA' });
+  assert.equal(bal(db, a), a1 + 500);
+  TB.challengeCoinflip(db, a.id, 'DC', 'tails', 500, t);
+  TB.settleTables(db, t + TB.DUEL_SEC * 1000);
+  assert.equal(bal(db, a), a1 + 500);
+  assert.throws(() => TB.acceptCoinflip(db, c.id, 'DA', t + TB.DUEL_SEC * 1000 + 1), /no challenge/);
+});

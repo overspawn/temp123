@@ -44,6 +44,7 @@ public final class HorseBooth extends Station {
     static final org.bukkit.Color[] DYE = {org.bukkit.Color.RED, org.bukkit.Color.BLUE, org.bukkit.Color.LIME, org.bukkit.Color.YELLOW, org.bukkit.Color.ORANGE};
     private int leader = -1, musicTick;
     private long lastTickSound;
+    private Holo countdown;   // floats over the start line while bets are open; gone once they're off
 
     private final Screen screen;
     private final Horse[] horses = new Horse[5];
@@ -165,8 +166,26 @@ public final class HorseBooth extends Station {
                         .append(Component.text("Click the booth to bet", net.kyori.adventure.text.format.NamedTextColor.GRAY)));
             }
         }
+        trackCountdown(r, now);
         if (!running && runner == null && now > showWinnerUntil) for (int i = 0; i < 5; i++) if (horses[i] != null) horses[i].teleport(at(i, startZ()));
         if (now - lastDraw > 500) draw(now);
+    }
+
+    /** "NEXT RACE / starts in 23s" floating over the horses at the start line, for everyone at the track. */
+    private void trackCountdown(JsonObject r, long now) {
+        boolean show = r != null && "betting".equals(r.get("status").getAsString()) && !r.get("closesInMs").isJsonNull();
+        long left = show ? r.get("closesInMs").getAsLong() - (now - stateAt) : 0;
+        if (!show || left <= 0) { if (countdown != null) { countdown.remove(); countdown = null; } return; }
+        if (countdown == null) {
+            double dz = finishZ() > startZ() ? 2 : -2;
+            countdown = new Holo(new Location(world, laneX(2), y() + 4.2, startZ() + dz));
+        }
+        var gold = net.kyori.adventure.text.format.NamedTextColor.GOLD;
+        countdown.set(List.of(
+                Component.text("NEXT RACE", gold).decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true),
+                Component.text("starts in " + secs(left), left <= 10_000 ? net.kyori.adventure.text.format.NamedTextColor.RED : net.kyori.adventure.text.format.NamedTextColor.WHITE)
+                        .decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true),
+                Component.text("bet at the booth", net.kyori.adventure.text.format.NamedTextColor.GRAY)));
     }
 
     /** Where horse `lane` is, as a share of the track, t ms into the race (the finishing order decides who arrives first). */
@@ -331,5 +350,5 @@ public final class HorseBooth extends Station {
         s.show();
     }
 
-    @Override public void removeHolos() { screen.remove(); removeHorses(); }
+    @Override public void removeHolos() { screen.remove(); removeHorses(); if (countdown != null) { countdown.remove(); countdown = null; } }
 }

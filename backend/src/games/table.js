@@ -201,14 +201,14 @@ function advanceTableCrash(db, r, now) {
 
 // ------------------------------------------------------------------ coinflip (player vs player)
 
-export function openTableCoinflip(db, userId, station, side, wager, now = Date.now()) {
+export function openTableCoinflip(db, userId, station, side, wager, now = Date.now(), expireSec = T().coinflipExpireSec) {
   checkStation(station); checkWager(wager);
   if (side !== 'heads' && side !== 'tails') throw new Error('pick heads or tails');
   return tx(db, () => {
     settleTables(db, now);
     if (live(db, station, 'coinflip')) throw new Error('this table already has a challenge waiting');
     const r = newRound(db, 'coinflip', station, now);
-    db.prepare('UPDATE table_rounds SET starts_ms = ? WHERE id = ?').run(now + T().coinflipExpireSec * 1000, r.id);
+    db.prepare('UPDATE table_rounds SET starts_ms = ? WHERE id = ?').run(now + expireSec * 1000, r.id);
     debit(db, user(db, userId), wager, 'table:coinflip:' + r.id, true);
     db.prepare("INSERT INTO table_bets (round_id,user_id,wager,choice,status,created_ms) VALUES (?,?,?,?, 'open', ?)").run(r.id, userId, wager, side, now);
     return { roundId: r.id, ...tableView(db, station, 'coinflip', userId, now) };
@@ -247,6 +247,48 @@ export function cancelTableCoinflip(db, userId, station, now = Date.now()) {
 }
 
 // ------------------------------------------------------------------ settling + views
+
+// ------------------------------------------------------------------ coinflip duels (/coinflip <player>)
+// A challenge sent to one named player. It is a table coinflip on a private station "duel-<from>-<to>",
+// so only that player can take it; unanswered it expires and the stake goes back. Paid coins only.
+export const DUEL_SEC = 60;
+const duelStation = (fromId, toId) => `duel-${fromId}-${toId}`;
+function player(db, nameOrUuid) {
+  const u = db.prepare('SELECT * FROM users WHERE lower(name) = lower(?) OR mc_uuid = ?').get(String(nameOrUuid ?? ''), String(nameOrUuid ?? ''));
+  if (!u) throw new Error('no player by that name has joined BlockBet');
+  return u;
+}
+
+export function challengeCoinflip(db, fromId, to, side, wager, now = Date.now()) {
+  const rcv = player(db, to);
+  if (rcv.id === fromId) throw new Error("you can't challenge yourself");
+  if (rcv.locked_at || !rcv.age_verified) throw new Error("that player can't play coinflip right now");
+  const out = openTableCoinflip(db, fromId, duelStation(fromId, rcv.id), side, wager, now, DUEL_SEC);
+  return { ...out, to: { uuid: rcv.mc_uuid, name: rcv.name }, side, wager, expiresInMs: DUEL_SEC * 1000 };
+}
+
+export function acceptCoinflip(db, userId, from, now = Date.now()) {
+  const ch = player(db, from);
+  const out = joinTableCoinflip(db, userId, duelStation(ch.id, userId), now);
+  const bets = betsOf(db, out.roundId);
+  const win = bets.find((b) => b.choice === out.result);
+  return { roundId: out.roundId, result: out.result, wager: bets[0].wager, prize: win.payout, winner: who(db, win.user_id), from: { uuid: ch.mc_uuid, name: ch.name } };
+}
+
+// Either side can call it off while it waits: the challenger cancels, the player challenged declines.
+export function declineCoinflip(db, userId, other, now = Date.now()) {
+  const o = player(db, other);
+  return tx(db, () => {
+    for (const station of [duelStation(userId, o.id), duelStation(o.id, userId)]) {
+      const r = live(db, station, 'coinflip');
+      if (!r) continue;
+      for (const b of betsOf(db, r.id)) refundTableBet(db, r, b);
+      db.prepare("UPDATE table_rounds SET status = 'refunded', done_ms = ? WHERE id = ?").run(now, r.id);
+      return { ok: true, with: { uuid: o.mc_uuid, name: o.name } };
+    }
+    throw new Error('there is no coinflip challenge waiting between you two');
+  });
+}
 
 // Advance every table whose time has come. Safe to call often; called by the server every second.
 export function settleTables(db, now = Date.now()) {

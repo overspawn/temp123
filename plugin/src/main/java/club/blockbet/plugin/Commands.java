@@ -34,7 +34,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
         if (!(sender instanceof Player p)) { sender.sendMessage("Players only."); return true; }
         switch (cmd.getName().toLowerCase()) {
             case "casino" -> gate(p, () -> new CasinoMenu(plugin, p).open());
-            case "coinflip" -> gate(p, () -> new CoinflipMenu(plugin, p).open());
+            case "coinflip" -> { if (args.length > 0) gate(p, () -> club.blockbet.plugin.game.CoinflipDuel.command(plugin, p, args)); else gate(p, () -> new CoinflipMenu(plugin, p).open()); }
             case "crash" -> gate(p, () -> new CrashMenu(plugin, p).open());
             case "mines" -> gate(p, () -> new MinesMenu(plugin, p).open());
             case "roulette" -> gate(p, () -> new RouletteMenu(plugin, p).open());
@@ -72,7 +72,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
         if (args.length != 1) return List.of();
         return switch (cmd.getName().toLowerCase()) {
             case "selfexclude" -> List.of("confirm");
-            case "tip" -> null; // online player names
+            case "tip", "coinflip" -> null; // online player names
             case "ref" -> List.of("claim");
             case "fair" -> List.of("rotate");
             case "leaderboard" -> null; // online player names
