@@ -59,6 +59,8 @@ public final class BlockBet extends JavaPlugin implements Listener {
         if (ac != null) { ac.setExecutor(admin); ac.setTabCompleter(admin); }
         stations = new Stations(this);
         pm.registerEvents(stations, this);
+        mapRepair = new club.blockbet.plugin.station.MapRepair(this);
+        pm.registerEvents(mapRepair, this);
         pm.registerEvents(new Lobby(this), this);
         pm.registerEvents(new Rain(this), this);
         StationCommand sc = new StationCommand(this);
@@ -108,4 +110,6 @@ public final class BlockBet extends JavaPlugin implements Listener {
     public ChatPrompt chatPrompt() { return chatPrompt; }
     public JackpotWatcher jackpotWatcher() { return jackpotWatcher; }
     public Stations stations() { return stations; }
+    private club.blockbet.plugin.station.MapRepair mapRepair;
+    public club.blockbet.plugin.station.MapRepair mapRepair() { return mapRepair; }
 }

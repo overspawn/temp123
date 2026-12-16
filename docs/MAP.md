@@ -108,6 +108,14 @@ inside the walls to polished andesite, and red carpet down the open aisles of th
 the roof's own blocks and the land around are left alone. Every change is saved in `plugins/BlockBet/restyle-backup.txt`;
 `/bbstation restyle undo` puts the old blocks back (except any that were changed again since).
 
+## Map repair (lamps, doors, trapdoors)
+
+`/bbstation fixmap` repairs what pasting the map broke, from lists taken from the original map file:
+the 5,500 ceiling redstone lamps (lit in the original, switched off by the paste; `lamps.txt`), the doors (about 950
+decorative half-doors that modern Minecraft deletes on the next block update, and the rest scrambled; `doors.txt`), and
+the trapdoors below. The plugin keeps those lamps lit and those doors standing: block updates next to them are ignored.
+Doors are only put back where their surroundings still match the original (not in areas cleared for the games).
+
 ## Trapdoor repair
 
 Pasting the map flipped 605 wooden trapdoors (mostly ones that should stand open as panels and railings).
