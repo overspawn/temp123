@@ -162,3 +162,23 @@ test('telegram alerts: low reserve, big payout, discrepancy; repeats are held ba
   a = checkAlerts(db, state, 3000, t);
   assert.ok(a.some((x) => x.startsWith('Accounting discrepancy')));
 });
+
+test('telegram alerts: a player far up over 24h, again when it doubles, and lucky streaks', () => {
+  const db = house(100_000);
+  const p = player(db, 'w', 50_000);
+  const t = { ...config.telegram, lowReserve: 0, bigPayout: 10 ** 12, winnerShare: 0.05, winnerMin: 1_000, winnerCap: 1_000, streakBets: 2, streakReturn: 3, streakMin: 500 };
+  const state = {};
+  const win = (n) => L.placeBet(db, p.id, 'dice', 100, Object.assign(() => ({ payout: 100 + n, result: 'won' }), { maxMultiplier: 1 + n / 100 }));
+  checkAlerts(db, state, Date.now(), t);
+  win(900);
+  assert.deepEqual(checkAlerts(db, state, Date.now(), t).filter((x) => /player #/i.test(x)), []);
+  win(200);                                              // up 1,100 units: past the 1,000 level
+  let a = checkAlerts(db, state, Date.now(), t);
+  assert.ok(a.some((x) => x.startsWith(`Player #${p.id} is up 11.00`)), a.join('|'));
+  assert.ok(a.some((x) => x.startsWith(`Lucky streak: player #${p.id}`)), a.join("|"));
+  assert.ok(!a.some((x) => x.includes('W')), 'never shows the name');
+  win(500);
+  assert.deepEqual(checkAlerts(db, state, Date.now(), t), []);   // 16.00 is not double 11.00, streak already sent today
+  win(700);
+  assert.ok(checkAlerts(db, state, Date.now(), t).some((x) => x.startsWith(`Player #${p.id} is up 23.00`)));
+});

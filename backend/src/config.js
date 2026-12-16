@@ -88,6 +88,10 @@ export const config = {
     bigPayout: num('ALERT_BIG_PAYOUT', 100_000),             // one bet winning 1,000+ coins of paid money
     exposureShare: num('ALERT_EXPOSURE_SHARE', 0.25),        // open bets could take 25%+ of available capital
     repeatMs: num('ALERT_REPEAT_MIN', 60) * 60_000,
+    // A player up this much paid money over 24h: 5% of capital, kept between 100 and 1,000 coins. Re-alerts when it doubles.
+    winnerShare: num('ALERT_WINNER_SHARE', 0.05), winnerMin: num('ALERT_WINNER_MIN', 10_000), winnerCap: num('ALERT_WINNER_CAP', 100_000),
+    // Lucky streak: 30+ paid bets in 24h returning 3x what was staked and up 100+ coins. Once a day per player.
+    streakBets: num('ALERT_STREAK_BETS', 30), streakReturn: num('ALERT_STREAK_RETURN', 3), streakMin: num('ALERT_STREAK_MIN', 10_000),
   },
 
   // House edge per game. Roulette's edge comes from the single zero (1/37).

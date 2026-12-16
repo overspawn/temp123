@@ -101,6 +101,33 @@ export function checkAlerts(db, state, now = Date.now(), t = config.telegram) {
     if (b.wager > 0 && paidWin >= t.bigPayout)
       out.push(`Large payout: ${b.game} paid ${c(b.payout)} on a ${c(b.wager)} bet (${(b.payout / b.wager).toFixed(2)}x), house down ${c(paidWin)}.`);
   }
+  out.push(...winnerAlerts(db, state, now, t, s));
+  return out;
+}
+
+// Players up a lot of paid coins in the last 24 hours, and lucky streaks. Players are shown by their
+// account number only (scripts/games.js on the server lists numbers with names), never by name.
+function winnerAlerts(db, state, now, t, s) {
+  const out = [];
+  const since = new Date(now - 86_400_000).toISOString().slice(0, 19).replace('T', ' ');
+  const rows = db.prepare(`SELECT user_id, COUNT(*) n, SUM(wager - promo) staked,
+      SUM(payout - CASE WHEN wager > 0 THEN payout * promo / wager ELSE 0 END) back
+    FROM bets WHERE created_at >= ? AND wager > promo GROUP BY user_id`).all(since);
+  const limit = Math.max(t.winnerMin, Math.min(t.winnerCap, Math.floor(t.winnerShare * (s.available + s.exposure))));
+  const seen = (state.winners ??= {}), streaks = (state.streaks ??= {});
+  for (const r of rows) {
+    const net = Math.floor(r.back) - r.staked;
+    const id = r.user_id;
+    if (net >= limit && (!seen[id] || net >= 2 * seen[id])) {
+      out.push(`Player #${id} is up ${c(net)} paid coins in the last 24 hours (${r.n} bets, ${c(r.staked)} staked, ${pct(r.back / r.staked)} back). Alert level ${c(limit)}.`);
+      seen[id] = net;
+    } else if (net < limit) delete seen[id];
+    const lucky = r.n >= t.streakBets && r.back >= t.streakReturn * r.staked && net >= t.streakMin;
+    if (lucky && (!streaks[id] || now - streaks[id] >= 86_400_000)) {
+      out.push(`Lucky streak: player #${id} got back ${pct(r.back / r.staked)} of ${c(r.staked)} staked over ${r.n} bets in 24 hours (up ${c(net)}).`);
+      streaks[id] = now;
+    }
+  }
   return out;
 }
 

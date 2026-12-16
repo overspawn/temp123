@@ -21,7 +21,7 @@ for (const r of rows) {
   const paidW = r.w - r.pw, paidP = r.p - Math.floor(r.pp);
   console.log(`${r.game.padEnd(10)} ${String(r.n).padStart(6)}  ${c(r.w).padStart(13)}  ${c(r.p).padStart(13)}  ${(100 * r.p / Math.max(1, r.w)).toFixed(1).padStart(6)}%   ${c(paidW - paidP).padStart(12)}`);
 }
-const top = db.prepare(`SELECT u.name, b.game, SUM(b.payout - b.wager) net, COUNT(*) n FROM bets b JOIN users u ON u.id = b.user_id ${where.replace('created_at', 'b.created_at')}
+const top = db.prepare(`SELECT u.id, u.name, b.game, SUM(b.payout - b.wager) net, COUNT(*) n FROM bets b JOIN users u ON u.id = b.user_id ${where.replace('created_at', 'b.created_at')}
   GROUP BY b.user_id, b.game ORDER BY net DESC LIMIT 5`).all();
 console.log('\nBiggest winners (all coins):');
-for (const t of top) console.log(`  ${(t.name ?? '?').padEnd(16)} ${t.game.padEnd(10)} ${t.net >= 0 ? '+' : ''}${c(t.net)} over ${t.n} bets`);
+for (const t of top) console.log(`  #${String(t.id).padEnd(5)} ${(t.name ?? '?').padEnd(16)} ${t.game.padEnd(10)} ${t.net >= 0 ? '+' : ''}${c(t.net)} over ${t.n} bets`);
