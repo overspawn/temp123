@@ -86,7 +86,8 @@ public final class Stations implements Listener {
         return placeAt(type, id, origin, facing);
     }
 
-    private String placeAt(String type, String id, Location origin, BlockFace facing) {
+    /** Build a new station at fixed coordinates (bottom-centre block, facing the way a player in front would look). */
+    public String placeAt(String type, String id, Location origin, BlockFace facing) {
         Station s = create(plugin, type, id, origin, facing);
         s.loadFootprint();
         for (Station other : byId.values())

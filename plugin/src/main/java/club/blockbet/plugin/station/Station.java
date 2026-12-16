@@ -95,6 +95,12 @@ public abstract class Station {
         if (placing) b.setBlockData(d, false);
     }
 
+    /** Put back a block of the map (not part of the station): only while building, and never in the footprint,
+     *  so removing the station doesn't erase it. */
+    protected void restore(int x, int y, int z, BlockData d) {
+        if (placing) at(x, y, z).setBlockData(d, false);
+    }
+
     /** Change a block during play (animations); does not change the footprint. */
     protected void paint(int x, int y, int z, Material m) {
         Block b = at(x, y, z);

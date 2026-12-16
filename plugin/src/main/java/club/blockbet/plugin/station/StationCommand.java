@@ -12,7 +12,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * /bbstation place <game> [id] | remove [id] | rebuild [id] | list
+ * /bbstation place <game> [id] | placeat <game> <id> <x> <y> <z> <facing> | remove [id] | rebuild [id] | list
  * Places physical games. It can't touch anyone's coins: rounds live in the backend and settle on
  * their own, so removing a station mid-round still pays or refunds everyone.
  */
@@ -37,6 +37,17 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
                 if (err != null) Theme.send(p, Theme.LOSS.text(p, "Can't place it here: " + err + "."));
                 else Theme.send(p, Theme.WIN.text(p, "Placed " + type + " station ").append(Theme.ACCENT.text(p, id))
                         .append(Theme.MUTED.text(p, ". It faces you; players stand where you are.")));
+            }
+            case "placeat" -> {
+                if (a.length < 7 || !Stations.TYPES.contains(a[1].toLowerCase()) || !a[3].matches("-?\\d{1,8}") || !a[4].matches("-?\\d{1,3}")
+                        || !a[5].matches("-?\\d{1,8}") || !a[6].matches("(?i)north|south|east|west")) { usage(p); return true; }
+                String type = a[1].toLowerCase(), id = a[2].toLowerCase();
+                if (!id.matches("[a-z0-9_-]{1,29}")) { Theme.send(p, Theme.LOSS.text(p, "Ids are 1-29 characters: a-z, 0-9, _ or -.")); return true; }
+                if (st.get(id) != null) { Theme.send(p, Theme.LOSS.text(p, "There is already a station called " + id + ".")); return true; }
+                var origin = new org.bukkit.Location(p.getWorld(), Integer.parseInt(a[3]), Integer.parseInt(a[4]), Integer.parseInt(a[5]));
+                String err = st.placeAt(type, id, origin, org.bukkit.block.BlockFace.valueOf(a[6].toUpperCase()));
+                if (err != null) Theme.send(p, Theme.LOSS.text(p, "Can't place it there: " + err + "."));
+                else Theme.send(p, Theme.WIN.text(p, "Placed " + type + " station ").append(Theme.ACCENT.text(p, id)));
             }
             case "row" -> {
                 if (a.length < 3 || !Stations.TYPES.contains(a[1].toLowerCase()) || !a[2].matches("\\d{1,2}")) { usage(p); return true; }
@@ -80,6 +91,7 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
     private void usage(Player p) {
         Theme.send(p, Theme.TEXT.text(p, "Physical stations"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation place <coinflip|roulette|crash|mines|jackpot|plinko> [id]  builds it in front of you"));
+        p.sendMessage(Theme.MUTED.text(p, "  /bbstation placeat <type> <id> <x> <y> <z> <north|south|east|west>  builds it at exact coordinates"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation row <type> <count>  builds a row of them, going to your right"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation remove [id]   (nearest if no id)"));
         p.sendMessage(Theme.MUTED.text(p, "  /bbstation rebuild [id|all]  repairs the blocks (all: every station)"));
@@ -88,8 +100,8 @@ public final class StationCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(@NotNull CommandSender s, @NotNull Command c, @NotNull String l, String @NotNull [] a) {
-        if (a.length == 1) return List.of("place", "row", "remove", "rebuild", "list");
-        if (a.length == 2 && (a[0].equalsIgnoreCase("place") || a[0].equalsIgnoreCase("row"))) return Stations.TYPES;
+        if (a.length == 1) return List.of("place", "placeat", "row", "remove", "rebuild", "list");
+        if (a.length == 2 && (a[0].equalsIgnoreCase("place") || a[0].equalsIgnoreCase("placeat") || a[0].equalsIgnoreCase("row"))) return Stations.TYPES;
         if (a.length == 3 && a[0].equalsIgnoreCase("row")) return List.of("3", "10");
         if (a.length == 2 && (a[0].equalsIgnoreCase("remove") || a[0].equalsIgnoreCase("rebuild"))) {
             List<String> ids = new ArrayList<>(); plugin.stations().all().forEach(x -> ids.add(x.id)); return ids;
