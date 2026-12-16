@@ -42,7 +42,7 @@ public final class HorseBooth extends Station {
     static final net.kyori.adventure.text.format.NamedTextColor[] NAME_COL = {net.kyori.adventure.text.format.NamedTextColor.RED, net.kyori.adventure.text.format.NamedTextColor.BLUE,
             net.kyori.adventure.text.format.NamedTextColor.GREEN, net.kyori.adventure.text.format.NamedTextColor.YELLOW, net.kyori.adventure.text.format.NamedTextColor.GOLD};
     static final org.bukkit.Color[] DYE = {org.bukkit.Color.RED, org.bukkit.Color.BLUE, org.bukkit.Color.LIME, org.bukkit.Color.YELLOW, org.bukkit.Color.ORANGE};
-    private int leader = -1;
+    private int leader = -1, musicTick;
     private long lastTickSound;
 
     private final Screen screen;
@@ -183,6 +183,7 @@ public final class HorseBooth extends Station {
             if (r == null || !"running".equals(r.get("status").getAsString()) || !r.has("order")) { if (runner != null) { runner.cancel(); runner = null; } return; }
             long t = r.get("elapsedMs").getAsLong() + (System.currentTimeMillis() - stateAt);
             long race = r.get("raceMs").getAsLong();
+            if (musicTick++ % 3 == 0) music(musicTick / 3);
             JsonArray order = r.getAsJsonArray("order");
             int lead = -1; double best = -1;
             for (int rank = 0; rank < 5; rank++) {
@@ -203,7 +204,7 @@ public final class HorseBooth extends Station {
                 world.playSound(horses[lead].getLocation(), Sound.ENTITY_HORSE_ANGRY, 0.8f, 1.2f);
             }
         }, 1L, 1L);
-        leader = -1;
+        leader = -1; musicTick = 0;
         world.playSound(at(2, startZ()), Sound.BLOCK_BELL_USE, 2f, 1f);
         world.playSound(at(2, startZ()), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 2f, 1f);
         announce(Component.text("And they're off!", net.kyori.adventure.text.format.NamedTextColor.GOLD).decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true));
@@ -234,10 +235,60 @@ public final class HorseBooth extends Station {
             world.playSound(l, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 2f, 1f);
             world.playSound(l, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.5f, 1f);
         }
+        fanfare();
         final int w = lastWinner;
         announce(Component.text("#" + (w + 1) + " " + NAMES[w], NAME_COL[w]).decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true)
                 .append(Component.text(" wins the race!", net.kyori.adventure.text.format.NamedTextColor.WHITE)));
         settlePlayers(last, "Horses", (p, t) -> Theme.MUTED.text(p, "#" + (w + 1) + " " + NAMES[w] + " won the race. ").append(result(p, t[0], t[1])));
+    }
+
+    // ------------------------------------------------------------ music
+    // An original galloping tune on note blocks for everyone near the track while a race runs (note-block
+    // sounds exist on every client from 1.8 up). One step = 3 ticks; 32 steps loop. Numbers are note-block
+    // semitones (0 = F#3, 6 = C4, 18 = C5), -1 = rest. Turn off with horse-track.music: false.
+    private static final int[] MELODY = {
+            6, -1, 10, -1, 13, -1, 18, -1, 13, -1, 10, -1, 13, 15, 17, -1,
+            11, -1, 15, -1, 18, -1, 15, -1, 13, -1, 12, 10, 8, -1, 13, -1,
+            6, -1, 10, -1, 13, -1, 18, -1, 20, -1, 18, -1, 17, 15, 13, -1,
+            11, 13, 15, -1, 17, -1, 18, -1, 13, -1, 15, -1, 18, -1, -1, -1};
+    private static final int[] BASS = {6, 6, 11, 13, 6, 6, 11, 13};   // one per 8 steps
+
+    private static float pitch(int note) { return (float) Math.pow(2, (note - 12) / 12.0); }
+
+    /** Players near the track (or the booth) hear the music at their own position, quietly. */
+    private List<Player> listeners() {
+        Location mid = at(2, (startZ() + finishZ()) / 2);
+        List<Player> out = new ArrayList<>();
+        for (Player p : world.getPlayers()) if (p.getLocation().distanceSquared(mid) < 60 * 60) out.add(p);
+        return out;
+    }
+
+    private boolean musicOn() { return track() == null || track().getBoolean("music", true); }
+
+    private void music(int step) {
+        if (!musicOn()) return;
+        int i = step % MELODY.length;
+        for (Player p : listeners()) {
+            Location l = p.getLocation();
+            if (MELODY[i] >= 0) p.playSound(l, Sound.BLOCK_NOTE_BLOCK_HARP, 0.45f, pitch(MELODY[i]));
+            if (i % 8 == 0) { p.playSound(l, Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, pitch(BASS[(i / 8) % BASS.length])); p.playSound(l, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.5f, 1f); }
+            if (i % 8 == 4) p.playSound(l, Sound.BLOCK_NOTE_BLOCK_SNARE, 0.35f, 1f);
+            if (i % 2 == 1) p.playSound(l, Sound.BLOCK_NOTE_BLOCK_HAT, 0.2f, 1.2f);
+        }
+    }
+
+    /** A short rising fanfare when the winner crosses the line. */
+    private void fanfare() {
+        if (!musicOn()) return;
+        int[] notes = {6, 10, 13, 18, 13, 18, 22};
+        int[] at = {0, 3, 6, 9, 15, 18, 21};
+        for (int k = 0; k < notes.length; k++) {
+            final int n = notes[k];
+            Bukkit.getScheduler().runTaskLater(plugin, () -> { for (Player p : listeners()) {
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, pitch(n));
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HARP, 0.4f, pitch(n));
+            } }, at[k]);
+        }
     }
 
     // ------------------------------------------------------------ screen
