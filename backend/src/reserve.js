@@ -18,6 +18,7 @@
 // a game's odds. Crash and mines are not refused but get a top multiplier the reserve covers, shown
 // before the bet (the round cashes out there). Nothing is ever paid less than it won.
 import { config } from './config.js';
+import { staffUuids } from './staffList.js';
 import { payoutAt } from './fair.js';
 import { liveTableExposure } from './games/table.js';
 
@@ -158,9 +159,10 @@ export function reconcile(db) {
   const ldep = one(db, "SELECT COALESCE(SUM(amount),0) a FROM ledger WHERE kind = 'deposit'").a;
   if (dep !== ldep) bad.push(`deposits (${coins(dep)}) differ from deposit ledger entries (${coins(ldep)})`);
   if (one(db, "SELECT COUNT(*) n FROM ledger WHERE kind IN ('deposit','tip') AND promo != 0").n) bad.push('deposits or tips carry promo coins');
-  if (config.staff.size) {
-    const ph = [...config.staff].map(() => '?').join(',');
-    const sp = one(db, `SELECT COALESCE(SUM(balance - promo_balance),0) p FROM users WHERE lower(mc_uuid) IN (${ph})`, ...config.staff).p;
+  const staff = [...staffUuids()];
+  if (staff.length) {
+    const ph = staff.map(() => '?').join(',');
+    const sp = one(db, `SELECT COALESCE(SUM(balance - promo_balance),0) p FROM users WHERE lower(mc_uuid) IN (${ph})`, ...staff).p;
     if (sp > 0) bad.push(`staff accounts hold ${coins(sp)} paid coins (run scripts/staff.js reset)`);
   }
   if (one(db, 'SELECT COUNT(*) n FROM users WHERE promo_balance > balance').n) bad.push('an account holds more promo than coins');

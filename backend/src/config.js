@@ -44,6 +44,8 @@ export const config = {
   // any paid coins, and they can't receive tips, rakeback, race prizes or referral earnings.
   staff: new Set((env.STAFF_UUIDS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)),
   staffBalance: num('STAFF_BALANCE', 50_000),   // units: 500.00 coins
+  // The plugin's config.yml: everyone in its "admins" list is staff too (src/staffList.js).
+  staffConfigFile: env.MC_PLUGIN_CONFIG ?? '/opt/mc/plugins/BlockBet/config.yml',
   price: {
     // Chainlink ETH/USD aggregator on Ethereum mainnet (8 decimals).
     feed: env.CHAINLINK_ETH_USD ?? '0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419',

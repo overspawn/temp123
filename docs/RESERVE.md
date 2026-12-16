@@ -52,16 +52,15 @@ cd /opt/blockbet/backend && node --experimental-sqlite scripts/reserve.js adjust
 
 The same adjust command run twice on the same day is refused the second time (duplicate protection).
 
-## Staff accounts (advertising, testing)
+## Staff accounts (admins: advertising, testing)
 
-Staff accounts never hold ETH-backed coins, so they have no effect on the reserve. List their Minecraft UUIDs in
-`/etc/blockbet/backend.env` and restart the backend:
+Staff never hold ETH-backed coins, so they have no effect on the reserve. Staff are whoever is in the `admins` list of
+the plugin's `/opt/mc/plugins/BlockBet/config.yml` right now (plus any `STAFF_UUIDS=uuid,uuid` in
+`/etc/blockbet/backend.env`). Both are files on the server, so nobody can make themselves staff from the game.
 
-```
-STAFF_UUIDS=uuid-one,uuid-two
-```
-
-Then reset them to 500 staff coins each (any time, as often as you like):
+Every time a staff member joins, they are reset to 500 staff coins, whatever they won or lost last time. Take someone
+off the admins list and they stop being reset (the backend re-reads the file when it changes, no restart needed).
+To reset everyone right now without rejoining:
 
 ```
 cd /opt/blockbet/backend && node --experimental-sqlite scripts/staff.js reset
@@ -69,9 +68,9 @@ cd /opt/blockbet/backend && node --experimental-sqlite scripts/staff.js reset
 
 Staff coins are promo coins: house games only, winnings stay staff coins, and the reserve never counts them. A reset
 removes any paid coins and unclaimed rakeback or referral earnings the account held. Staff can't send or receive tips
-and never get rakeback, race prizes or referral earnings. An account that has deposited ETH is refused (its coins are
-real). The reset only runs from the server, so a hacked admin Minecraft account can't use it. `scripts/staff.js list`
-shows each staff account's balance. If a staff account ever holds paid coins, the books check and the Telegram bot flag it.
+and never get rakeback, race prizes or referral earnings. An account that has deposited ETH is never reset (its coins
+are real). `scripts/staff.js list` shows each staff account's balance. If a staff account ever holds paid coins, the
+books check and the Telegram bot flag it.
 
 ## Telegram bot
 

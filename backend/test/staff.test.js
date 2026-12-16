@@ -52,3 +52,29 @@ test('staff earn nothing real: no rakeback, no referral earnings, no tips either
   assert.throws(() => tip(db, p.id, 'Admin', 1000), /staff/);
   assert.throws(() => tip(db, s.id, 'Pat', 1000), /staff/);
 }));
+
+test('admins in the plugin config are staff; joining puts them back to 500, others are untouched', async () => {
+  const { writeFileSync, mkdtempSync } = await import('node:fs');
+  const { HANDLERS } = await import('../src/server.js');
+  const { adminsFromYaml } = await import('../src/staffList.js');
+  assert.deepEqual(adminsFromYaml('a: 1\nadmins:\n  - "AAA-1"\n  - bbb-2 # me\nother: x\n'), ['aaa-1', 'bbb-2']);
+  assert.deepEqual(adminsFromYaml("admins: ['x-1', y-2]\n"), ['x-1', 'y-2']);
+  assert.deepEqual(adminsFromYaml('admins: []\n'), []);
+  const dir = mkdtempSync('/tmp/bbstaff-');
+  const file = dir + '/config.yml';
+  writeFileSync(file, 'admins:\n  - ' + STAFF + '\n');
+  const old = config.staffConfigFile; config.staffConfigFile = file;
+  try {
+    const db = openDb();
+    const s = L.getOrCreateUser(db, STAFF, 'Admin'), p = L.getOrCreateUser(db, 'player-2', 'Pat');
+    L.tx(db, () => { L.credit(db, s.id, 900_000, 900_000, 'bonus', 'won'); L.credit(db, p.id, 7_000, 0, 'bonus', 'x'); });
+    assert.equal(HANDLERS['POST /staff/join'](db, s).balance, config.staffBalance);
+    assert.equal(db.prepare('SELECT balance FROM users WHERE id = ?').get(s.id).balance, config.staffBalance);
+    assert.deepEqual(HANDLERS['POST /staff/join'](db, p), { staff: false });
+    assert.equal(db.prepare('SELECT balance FROM users WHERE id = ?').get(p.id).balance, 7_000);
+    writeFileSync(file, 'admins: []\n');                                  // no longer admin: no longer reset
+    L.tx(db, () => L.credit(db, s.id, 100, 100, 'bonus', 'won'));
+    assert.deepEqual(HANDLERS['POST /staff/join'](db, s), { staff: false });
+    assert.deepEqual(reconcile(db), []);
+  } finally { config.staffConfigFile = old; }
+});

@@ -1,16 +1,25 @@
-// Staff accounts (STAFF_UUIDS in backend.env): advertising and testing. Not reachable from the API, the plugin or any
-// command in game: only scripts/staff.js calls resetStaff, run as root on the server, so a hacked admin Minecraft
-// account can't use it.
+// Staff accounts (src/staffList.js: STAFF_UUIDS plus the plugin config's admins): advertising and testing.
+// scripts/staff.js resets them all; POST /staff/join resets a staff member when they join. Neither can touch anyone
+// who isn't staff, and a reset only ever leaves promo coins, so this can't create coins with real value.
 // A reset leaves each staff account holding exactly STAFF_BALANCE staff coins. Staff coins are promo coins: house
 // games only, never tipped, winnings stay promo, and the reserve never counts them. Any paid coins the account held
 // are removed (staff never hold ETH-backed coins), and so are unclaimed rakeback and referral earnings.
 import { getOrCreateUser, tx } from './ledger.js';
+import { staffUuids } from './staffList.js';
 
+/** Reset every current staff account (scripts/staff.js). */
 export function resetStaff(db, cfg) {
-  const out = [];
-  for (const uuid of cfg.staff) {
+  return [...staffUuids()].map((uuid) => resetOne(db, cfg, uuid));
+}
+
+/** Reset one staff account to its staff coins. Called by scripts/staff.js and when a staff member joins the server
+ *  (POST /staff/join): only for UUIDs that are staff right now, so it can't touch anyone else. */
+export function resetOne(db, cfg, uuid) {
+  uuid = String(uuid).toLowerCase();
+  if (!staffUuids().has(uuid)) return { uuid, error: 'not staff' };
+  {
     try {
-      out.push(tx(db, () => {
+      return tx(db, () => {
         const u = getOrCreateUser(db, uuid);
         if (db.prepare("SELECT COUNT(*) n FROM ledger WHERE user_id = ? AND kind = 'deposit'").get(u.id).n)
           throw new Error('this account has deposited ETH, so its coins are real: not reset (take it off STAFF_UUIDS)');
@@ -25,8 +34,7 @@ export function resetStaff(db, cfg) {
           .run(amount, promo, u.id);
         db.prepare("INSERT INTO ledger (user_id,kind,amount,ref,promo) VALUES (?, 'staff', ?, 'staff-reset', ?)").run(u.id, amount, promo);
         return { uuid, name: u.name, paidRemoved: u.balance - u.promo_balance, balance: target };
-      }));
-    } catch (e) { out.push({ uuid, error: e.message }); }
+      });
+    } catch (e) { return { uuid, error: e.message }; }
   }
-  return out;
 }

@@ -1,4 +1,5 @@
 import { config } from './config.js';
+import { staffUuids } from './staffList.js';
 import { newSeed, hashSeed } from './fair.js';
 import { deriveAddress } from './hd.js';
 import { payoutAt } from './fair.js';
@@ -26,7 +27,7 @@ const userById = (db, id) => db.prepare('SELECT * FROM users WHERE id = ?').get(
 
 export const paidBalance = (u) => u.balance - u.promo_balance;
 /** Staff accounts (STAFF_UUIDS) hold staff coins only and never earn anything with real value. */
-export const isStaff = (u) => !!u && config.staff.has(String(u.mc_uuid).toLowerCase());
+export const isStaff = (u) => !!u && staffUuids().has(String(u.mc_uuid).toLowerCase());
 // Paid coins that can be tipped right now (claimed rakeback has to be wagered first).
 export const tippable = (u) => Math.max(0, u.balance - u.promo_balance - (u.tip_lock ?? 0));
 export const promoShare = (payout, wager, promo) => (wager > 0 && promo > 0 ? Math.floor(payout * promo / wager) : 0);

@@ -80,7 +80,12 @@ public final class BlockBet extends JavaPlugin implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        profiles.refresh(p, me -> worldAccess.checkCurrent(p));
+        // Staff (admins) start every visit with their staff coins; the backend ignores this for everyone else.
+        api.then(api.post(p, "/staff/join", new com.google.gson.JsonObject()), r -> {
+            if (r.has("staff") && r.get("staff").getAsBoolean() && r.has("balance") && p.isOnline())
+                Theme.send(p, Theme.MUTED.text(p, "Staff account: reset to " + Fmt.coins(r.get("balance").getAsLong()) + " staff coins (not real money)."));
+            profiles.refresh(p, me -> worldAccess.checkCurrent(p));
+        }, err -> profiles.refresh(p, me -> worldAccess.checkCurrent(p)));
         // Short delay so the client has finished loading before a popup appears.
         getServer().getScheduler().runTaskLater(this, () -> { if (p.isOnline()) terms.check(p); }, 40L);
     }

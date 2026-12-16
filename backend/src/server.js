@@ -24,10 +24,13 @@ import { settleRace, raceView, setReferrer, claimReferral, referralView, rainDro
 import { startBackups } from './backup.js';
 import { reserveState } from './reserve.js';
 import { startTelegram } from './telegram.js';
+import { resetOne } from './staff.js';
+import { isStaff } from './ledger.js';
 
 // Every route the API has. There is deliberately no withdraw, cash-out, sell or "set balance" route,
 // no route can create coins, and every /admin route is read-only (GET). The one way coins move between
-// players is POST /tip: paid coins only, with limits (src/tips.js).
+// players is POST /tip: paid coins only, with limits (src/tips.js). POST /staff/join only ever resets a current staff
+// account (src/staffList.js) to its promo staff coins, and does nothing for anyone else.
 // test/no-withdrawal.test.js enforces all of this.
 const fresh = (db, u) => db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
 
@@ -48,6 +51,8 @@ export const HANDLERS = {
   },
   'GET /balance': (db, u) => ({ balance: u.balance, promo: u.promo_balance, paid: L.paidBalance(u), tipLock: u.tip_lock, tippable: L.tippable(u) }),
   'POST /tip': (db, u, b) => tip(db, u.id, b.to, b.amount),
+  // A player joined. Staff (admins) are put back to their staff coins every time; for anyone else it does nothing.
+  'POST /staff/join': (db, u) => (isStaff(u) ? { staff: true, ...resetOne(db, config, u.mc_uuid) } : { staff: false }),
   'GET /fair': (db, u) => ({ serverSeedHash: hashSeed(u.server_seed), clientSeed: u.client_seed, nonce: u.nonce }),
   'POST /fair/rotate': (db, u, b) => L.rotateSeed(db, u.id, b.clientSeed),
   'POST /attest': (db, u, b) => {
