@@ -7,7 +7,8 @@ const env = process.env;
 // The file is root-only, so run scripts as root; openDb then switches to the database's owner (src/db.js).
 function loadEnvFile() {
   const file = env.BLOCKBET_ENV_FILE ?? '/etc/blockbet/backend.env';
-  if (env.INVOCATION_ID || !existsSync(file)) return;     // INVOCATION_ID: running under systemd, already loaded
+  const script = /[\\/]scripts[\\/][^\\/]+\.js$/.test(process.argv[1] ?? '');
+  if (!script || !existsSync(file)) return;               // only scripts/*.js run by hand; the service gets it from systemd
   let text;
   try { text = readFileSync(file, 'utf8'); } catch {
     console.error(`Can't read ${file}: run this as root (without sudo -u blockbet).`);
