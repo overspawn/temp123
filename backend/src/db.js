@@ -134,6 +134,31 @@ export function openDb(path = ':memory:') {
       exposure INTEGER NOT NULL DEFAULT 0,
       result TEXT
     );
+    -- Live blackjack tables: a shared dealer hand and up to five seats per round (src/games/livebj.js).
+    CREATE TABLE IF NOT EXISTS livebj_rounds (
+      id INTEGER PRIMARY KEY,
+      station TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('betting','playing','done','refunded')),
+      server_seed TEXT NOT NULL,
+      created_ms INTEGER NOT NULL,
+      closes_ms INTEGER,
+      turn_ms INTEGER,
+      state TEXT,
+      exposure INTEGER NOT NULL DEFAULT 0,
+      result TEXT,
+      done_ms INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS livebj_seats (
+      id INTEGER PRIMARY KEY,
+      round_id INTEGER NOT NULL REFERENCES livebj_rounds(id),
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      seat INTEGER NOT NULL,
+      wager INTEGER NOT NULL,
+      promo INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL CHECK (status IN ('open','settled')),
+      payout INTEGER NOT NULL DEFAULT 0,
+      UNIQUE (round_id, seat)
+    );
     CREATE TABLE IF NOT EXISTS crate_battle_seats (
       battle_id INTEGER NOT NULL REFERENCES crate_battles(id),
       seat INTEGER NOT NULL,

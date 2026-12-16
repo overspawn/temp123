@@ -15,6 +15,7 @@ import { startMines, revealMine, cashOutMines, openMines } from './games/mines.j
 import { startBlackjack, actBlackjack, openBlackjack } from './games/blackjack.js';
 import { joinJackpot, settleJackpot, jackpotView } from './games/jackpot.js';
 import * as TB from './games/table.js';
+import * as LB from './games/livebj.js';
 import { leaderboard, ranks } from './leaderboard.js';
 import { adminUser, adminStats, adminLocked, findUser } from './admin.js';
 import { tip } from './tips.js';
@@ -134,6 +135,10 @@ export const HANDLERS = {
   'POST /table/coinflip/join': (db, u, b) => tableGame(db, u) && TB.joinTableCoinflip(db, u.id, b.station),
   'POST /table/plinko': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager)),
   'POST /table/plinko/multi': (db, u, b) => tableGame(db, u) && balls(b.count, () => L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager))),
+  'GET /table/livebj': (db, u, b, q) => { LB.advanceLiveBlackjack(db); return LB.liveBlackjackView(db, q.get('station') ?? '', u.id); },
+  'POST /table/livebj/bet': (db, u, b) => tableGame(db, u) && LB.betLiveBlackjack(db, u.id, b.station, b.seat, b.wager, { minWager: b.minWager, minTier: b.minTier }),
+  'POST /table/livebj/act': (db, u, b) => LB.actLiveBlackjack(db, u.id, b.station, b.action),
+  'POST /table/livebj/leave': (db, u, b) => LB.leaveLiveBlackjack(db, u.id, b.station),
   'POST /coinflip/challenge': (db, u, b) => tableGame(db, u) && TB.challengeCoinflip(db, u.id, b.to, b.side, b.wager),
   'POST /coinflip/accept': (db, u, b) => tableGame(db, u) && TB.acceptCoinflip(db, u.id, b.from),
   'POST /coinflip/decline': (db, u, b) => TB.declineCoinflip(db, u.id, b.with),
@@ -205,7 +210,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   else console.warn('RPC_URL not set: deposit watcher disabled');
   if (config.pluginKey === 'dev-only-change-me') console.warn('PLUGIN_KEY is not set: using an insecure default');
-  setInterval(() => { try { settleJackpot(db); sweepCrash(db); TB.settleTables(db); CR.expireBattles(db); } catch (e) { console.error('games:', e.message); } }, 1000);
+  setInterval(() => { try { settleJackpot(db); sweepCrash(db); TB.settleTables(db); LB.advanceLiveBlackjack(db); CR.expireBattles(db); } catch (e) { console.error('games:', e.message); } }, 1000);
   setInterval(() => { try { const r = settleRace(db); if (r) console.log('race paid:', JSON.stringify(r)); } catch (e) { console.error('race:', e.message); } }, 60_000);
   startBackups(db, config.backup);
   const rs = reserveState(db);

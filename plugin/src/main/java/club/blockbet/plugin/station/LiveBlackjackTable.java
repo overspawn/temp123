@@ -1,0 +1,483 @@
+package club.blockbet.plugin.station;
+
+import club.blockbet.plugin.BlockBet;
+import club.blockbet.plugin.Fmt;
+import club.blockbet.plugin.Theme;
+import club.blockbet.plugin.VipRooms;
+import club.blockbet.plugin.ui.Items;
+import club.blockbet.plugin.ui.Menu;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.map.MapPalette;
+import org.bukkit.util.EulerAngle;
+
+/**
+ * Live blackjack: a dealer behind the table and five seats in front of it, all playing against the same
+ * dealer hand (backend: src/games/livebj.js). Click the green spot in front of a seat to bet there; when
+ * betting closes the dealer deals, every seat acts in turn (menu or chat buttons), then the dealer plays.
+ * Inside a VIP room the room's minimum bet and tier apply.
+ *
+ *   z=-1  five chairs (x -2..2)
+ *   z=0   the betting spots (x -2..2, green wool; yellow = whose turn it is), dark oak ends
+ *   z=1   felt
+ *   z=2   the dealer
+ *   z=3   5 x 2 screen (x -2..2, y 2..3) over a dark oak back; z=4 wall
+ */
+public final class LiveBlackjackTable extends Station {
+    private static final int SEATS = 5;
+    private static final long REVEAL_MS = 380;
+    /** Who sits where, so the chat buttons know the table. */
+    private static final Map<UUID, LiveBlackjackTable> SEATED = new HashMap<>();
+
+    private final Screen screen;
+    private ArmorStand dealer;
+    private Holo sign;
+    private JsonObject state;
+    private long stateAt, lastDraw, lastReveal, lastSettled = -1;
+    private long shownRound = -1;
+    private final Map<String, Integer> shown = new HashMap<>();
+    private String turnKey = "";
+
+    public LiveBlackjackTable(BlockBet plugin, String id, Location origin, BlockFace facing) {
+        super(plugin, id, "livebj", origin, facing);
+        screen = new Screen(this, -2, 3, 3, 5, 2);
+    }
+
+    @Override protected void layout() {
+        for (int x = -3; x <= 3; x++) {
+            boolean end = Math.abs(x) == 3;
+            set(x, 0, 0, end ? Material.DARK_OAK_LOG : Material.GREEN_WOOL);
+            set(x, 0, 1, end ? Material.DARK_OAK_LOG : Material.GREEN_WOOL);
+        }
+        for (int x = -2; x <= 2; x++) seat(x, 0, -1);
+        for (int x = -2; x <= 2; x++) for (int y = 0; y <= 1; y++) set(x, y, 3, Material.DARK_OAK_PLANKS);
+        screen.layoutWall(Material.BLACK_TERRACOTTA);
+        for (int y = 0; y <= 4; y++) { set(-3, y, 3, Material.QUARTZ_PILLAR); set(3, y, 3, Material.QUARTZ_PILLAR); }
+        for (int x = -2; x <= 2; x++) set(x, 4, 3, x == 0 ? Material.GOLD_BLOCK : Material.DARK_OAK_PLANKS);
+    }
+
+    // ------------------------------------------------------------ rules of this table
+    private VipRooms.Room room() { return plugin.rooms() == null ? null : plugin.rooms().at(loc(0, 1, 0)); }
+    private long minBet() {
+        VipRooms.Room r = room();
+        long base = Fmt.units(plugin.getConfig().getDouble("live-blackjack.min-bet", 1));
+        return Math.max(base, r == null ? 0 : r.minBet);
+    }
+
+    private JsonObject round() { return state == null || !state.has("round") || state.get("round").isJsonNull() ? null : state.getAsJsonObject("round"); }
+    private String status() { JsonObject r = round(); return r == null ? "none" : r.get("status").getAsString(); }
+    private JsonObject seatOf(int n) {
+        JsonObject r = round();
+        if (r == null) return null;
+        for (JsonElement e : r.getAsJsonArray("seats")) if (e.getAsJsonObject().get("seat").getAsInt() == n) return e.getAsJsonObject();
+        return null;
+    }
+    private JsonObject seatOf(Player p) {
+        JsonObject r = round();
+        if (r == null) return null;
+        for (JsonElement e : r.getAsJsonArray("seats")) if (e.getAsJsonObject().get("uuid").getAsString().equals(p.getUniqueId().toString())) return e.getAsJsonObject();
+        return null;
+    }
+    private boolean showingResult() {
+        JsonObject r = round();
+        return r != null && "done".equals(status()) && r.get("doneAgoMs").getAsLong() + (System.currentTimeMillis() - stateAt) < 9000;
+    }
+
+    // ------------------------------------------------------------ clicks
+    @Override public void click(Player p, Block b, boolean left) {
+        int seat = 0;
+        for (int x = -2; x <= 2; x++) if (at(x, 0, 0).equals(b)) seat = x + 3;
+        JsonObject mine = seatOf(p);
+        String st = status();
+        if ("playing".equals(st)) {
+            JsonObject turn = round().getAsJsonObject("turn");
+            if (mine != null && turn != null && turn.get("seat").getAsInt() == mine.get("seat").getAsInt()) { actionMenu(p); return; }
+            Theme.send(p, Theme.MUTED.text(p, mine != null ? "Wait for your turn: the seat lights up yellow." : "A hand is being played. Pick a seat for the next one when it ends."));
+            return;
+        }
+        if ("betting".equals(st) && mine != null) {
+            BetMenu.confirm(p, "Leave the table?", Theme.MUTED.text(p, "Your " + Fmt.coins(mine.get("wager").getAsLong()) + " coins come back"), "LEAVE", () -> post(p, "/table/livebj/leave", new JsonObject())).open();
+            return;
+        }
+        if (seat == 0) { Theme.send(p, Theme.MUTED.text(p, "Click one of the green spots on the table to sit there.")); return; }
+        if (seatOf(seat) != null && "betting".equals(st)) { Theme.send(p, Theme.MUTED.text(p, "That seat is taken. Pick another green spot.")); return; }
+        VipRooms.Room room = room();
+        final int s = seat;
+        long min = minBet();
+        new BetMenu(plugin, p, "Seat " + seat + "  ·  min " + Fmt.coins(min), List.of(), null, null, "BET", (pl, c, set, w) -> {
+            if (w < min) { Theme.send(pl, Theme.LOSS.text(pl, "The minimum bet at this table is " + Fmt.coins(min) + " coins.")); return; }
+            JsonObject body = new JsonObject();
+            body.addProperty("station", id); body.addProperty("seat", s); body.addProperty("wager", w);
+            body.addProperty("minWager", min);
+            if (room != null && !plugin.rooms().staff(pl)) body.addProperty("minTier", room.tier);
+            plugin.api().then(plugin.api().post(pl, "/table/livebj/bet", body), r -> {
+                SEATED.put(pl.getUniqueId(), this);
+                onState(r);
+                pl.playSound(pl.getLocation(), Sound.BLOCK_CHAIN_PLACE, 0.8f, 1.4f);
+                Theme.send(pl, Theme.WIN.text(pl, "You're in seat " + s + " with " + Fmt.coins(w) + " coins. ").append(Theme.MUTED.text(pl, "Cards are dealt when betting closes.")));
+            }, err -> Theme.send(pl, Theme.LOSS.text(pl, CoinflipTable.cap(err))));
+        }).open();
+    }
+
+    private void post(Player p, String path, JsonObject body) {
+        body.addProperty("station", id);
+        plugin.api().then(plugin.api().post(p, path, body), r -> { onState(r); lastPollMs = 0; },
+                err -> Theme.send(p, Theme.LOSS.text(p, CoinflipTable.cap(err))));
+    }
+
+    private void act(Player p, String action) {
+        JsonObject b = new JsonObject(); b.addProperty("action", action);
+        post(p, "/table/livebj/act", b);
+    }
+
+    /** /livebj hit|stand|double|split|leave from the chat buttons. */
+    public static void command(Player p, String[] args) {
+        LiveBlackjackTable t = SEATED.get(p.getUniqueId());
+        if (t == null || args.length == 0) { Theme.send(p, Theme.MUTED.text(p, "You aren't seated at a live blackjack table.")); return; }
+        String a = args[0].toLowerCase();
+        if (a.equals("leave")) t.post(p, "/table/livebj/leave", new JsonObject());
+        else if (List.of("hit", "stand", "double", "split").contains(a)) t.act(p, a);
+    }
+
+    private void actionMenu(Player p) {
+        JsonObject r = round(), me = seatOf(p);
+        if (r == null || me == null) return;
+        JsonArray hands = me.getAsJsonArray("hands");
+        JsonObject h = hands.get(me.get("active").getAsInt()).getAsJsonObject();
+        String cards = String.join(" ", strings(h.getAsJsonArray("cards")));
+        String up = r.getAsJsonObject("dealer").getAsJsonArray("cards").get(0).getAsString();
+        boolean[] o = options(me);
+        boolean dbl = o[0], spl = o[1];
+        new Menu(p, 3, Theme.ACCENT.text(p, "Your hand: " + h.get("total").getAsInt() + "  ·  dealer shows " + up).decoration(TextDecoration.BOLD, true)) {
+            {
+                inv.setItem(4, Items.of(Material.PAPER, Theme.TEXT.text(p, cards + "  =  " + h.get("total").getAsInt()).decoration(TextDecoration.BOLD, true),
+                        List.of(Theme.MUTED.text(p, "Bet " + Fmt.coins(h.get("bet").getAsLong()) + " coins"), Theme.MUTED.text(p, "Dealer shows " + up))));
+                inv.setItem(19, Items.glow(Items.of(Material.LIME_WOOL, Theme.WIN.text(p, "HIT").decoration(TextDecoration.BOLD, true), List.of(Theme.MUTED.text(p, "Take another card")))));
+                inv.setItem(21, Items.of(Material.RED_WOOL, Theme.LOSS.text(p, "STAND").decoration(TextDecoration.BOLD, true), List.of(Theme.MUTED.text(p, "Keep this hand"))));
+                inv.setItem(23, dbl ? Items.of(Material.GOLD_BLOCK, Theme.GOLD.text(p, "DOUBLE").decoration(TextDecoration.BOLD, true), List.of(Theme.MUTED.text(p, "Double the bet, take one card")))
+                        : Items.of(Material.GRAY_DYE, Theme.MUTED.text(p, "Double"), List.of(Theme.MUTED.text(p, "Only on your first two cards"))));
+                inv.setItem(25, spl ? Items.of(Material.DIAMOND_BLOCK, Theme.ACCENT.text(p, "SPLIT").decoration(TextDecoration.BOLD, true), List.of(Theme.MUTED.text(p, "Play the pair as two hands")))
+                        : Items.of(Material.GRAY_DYE, Theme.MUTED.text(p, "Split"), List.of(Theme.MUTED.text(p, "Only with a pair, once"))));
+                Items.frame(inv);
+            }
+            @Override public void click(int slot, ClickType type) {
+                String a = slot == 19 ? "hit" : slot == 21 ? "stand" : slot == 23 && dbl ? "double" : slot == 25 && spl ? "split" : null;
+                if (a == null) return;
+                viewer.closeInventory();
+                act(viewer, a);
+            }
+        }.open();
+    }
+
+    private static int value(String card) {
+        String r = card.substring(0, card.length() - 1);
+        return r.equals("A") ? 1 : r.matches("10|J|Q|K") ? 10 : Integer.parseInt(r);
+    }
+    /** [can double, can split] for this seat's current hand (worked out here: the polled view is someone else's). */
+    private static boolean[] options(JsonObject seat) {
+        JsonArray hands = seat.getAsJsonArray("hands");
+        JsonArray c = hands.get(seat.get("active").getAsInt()).getAsJsonObject().getAsJsonArray("cards");
+        boolean two = c.size() == 2;
+        return new boolean[]{two, two && hands.size() == 1 && value(c.get(0).getAsString()) == value(c.get(1).getAsString())};
+    }
+
+    private static List<String> strings(JsonArray a) {
+        List<String> out = new ArrayList<>();
+        for (JsonElement e : a) out.add(e.isJsonNull() ? "?" : e.getAsString());
+        return out;
+    }
+
+    // ------------------------------------------------------------ state
+    private void onState(JsonObject s) {
+        state = s; stateAt = System.currentTimeMillis();
+        JsonObject r = round();
+        if (r == null) return;
+        long rid = r.get("id").getAsLong();
+        if (rid != shownRound) { shownRound = rid; shown.clear(); }
+        for (JsonElement e : r.getAsJsonArray("seats")) {
+            JsonObject x = e.getAsJsonObject();
+            Player p = Bukkit.getPlayer(UUID.fromString(x.get("uuid").getAsString()));
+            if (p != null && "open".equals(x.get("status").getAsString())) SEATED.put(p.getUniqueId(), this);
+        }
+        // whose turn
+        JsonObject turn = r.has("turn") && !r.get("turn").isJsonNull() ? r.getAsJsonObject("turn") : null;
+        String key = turn == null ? "" : rid + ":" + turn.get("seat").getAsInt() + ":" + turn.get("hand").getAsInt() + ":" + handSize(turn);
+        if (!key.equals(turnKey)) {
+            turnKey = key;
+            if (turn != null) yourTurn(seatOf(turn.get("seat").getAsInt()));
+        }
+        if ("done".equals(status()) && rid != lastSettled) { lastSettled = rid; Bukkit.getScheduler().runTaskLater(plugin, () -> results(r), 30L); }
+    }
+
+    private int handSize(JsonObject turn) {
+        JsonObject s = seatOf(turn.get("seat").getAsInt());
+        if (s == null) return 0;
+        return s.getAsJsonArray("hands").get(turn.get("hand").getAsInt()).getAsJsonObject().getAsJsonArray("cards").size();
+    }
+
+    private void yourTurn(JsonObject seat) {
+        if (seat == null) return;
+        Player p = Bukkit.getPlayer(UUID.fromString(seat.get("uuid").getAsString()));
+        if (p == null) return;
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.9f, 1.6f);
+        p.showTitle(Title.title(Theme.GOLD.text(p, "YOUR TURN"), Theme.MUTED.text(p, "click your spot, or the buttons in chat"),
+                Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(300))));
+        boolean[] o = options(seat);
+        boolean dbl = o[0], spl = o[1];
+        Component line = Component.text("   ").append(button(p, "HIT", Theme.WIN, "hit")).append(Component.text("  ")).append(button(p, "STAND", Theme.LOSS, "stand"));
+        if (dbl) line = line.append(Component.text("  ")).append(button(p, "DOUBLE", Theme.GOLD, "double"));
+        if (spl) line = line.append(Component.text("  ")).append(button(p, "SPLIT", Theme.ACCENT, "split"));
+        p.sendMessage(line);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline() && p.getOpenInventory().getTopInventory().getSize() <= 5 && seatOf(p) != null) actionMenu(p); }, 12L);
+    }
+
+    private static Component button(Player p, String label, Theme t, String action) {
+        return t.text(p, "[" + label + "]").decoration(TextDecoration.BOLD, true).clickEvent(ClickEvent.runCommand("/livebj " + action));
+    }
+
+    private void results(JsonObject r) {
+        String dealerLine = "Dealer: " + String.join(" ", strings(r.getAsJsonObject("dealer").getAsJsonArray("cards"))) + " = " + r.getAsJsonObject("dealer").get("total").getAsInt();
+        for (JsonElement e : r.getAsJsonArray("seats")) {
+            JsonObject x = e.getAsJsonObject();
+            UUID u = UUID.fromString(x.get("uuid").getAsString());
+            SEATED.remove(u);
+            Player p = Bukkit.getPlayer(u);
+            if (p == null) continue;
+            long w = x.get("wager").getAsLong(), pay = x.get("payout").getAsLong();
+            boolean bj = false;
+            for (JsonElement h : x.getAsJsonArray("hands")) bj |= "blackjack".equals(h.getAsJsonObject().get("result").getAsString());
+            Theme.send(p, Theme.MUTED.text(p, dealerLine + ". ").append(result(p, w, pay)));
+            p.playSound(p.getLocation(), pay > w ? (bj ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_PLAYER_LEVELUP) : pay == w ? Sound.BLOCK_NOTE_BLOCK_HAT : Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 1.1f);
+            if (pay > w) world.spawnParticle(bj ? Particle.TOTEM_OF_UNDYING : Particle.HAPPY_VILLAGER, loc(x.get("seat").getAsInt() - 3, 1.3, 0), bj ? 30 : 10, 0.2, 0.2, 0.2, 0.1);
+            plugin.afterBet(p, "Blackjack", w, pay);
+        }
+    }
+
+    // ------------------------------------------------------------ tick
+    @Override public void tick(long now) {
+        screen.ensure();
+        ensureDealer();
+        String st = status();
+        poll(now, "playing".equals(st) || "betting".equals(st) ? 400 : 1500, "/table/livebj", this::onState, "station", id);
+        // betting spots: green free, lime taken, yellow = whose turn
+        JsonObject turn = "playing".equals(st) ? round().getAsJsonObject("turn") : null;
+        boolean live = "betting".equals(st) || "playing".equals(st) || showingResult();
+        for (int n = 1; n <= SEATS; n++) {
+            Material m = turn != null && turn.get("seat").getAsInt() == n ? Material.YELLOW_WOOL : live && seatOf(n) != null ? Material.LIME_WOOL : Material.GREEN_WOOL;
+            paint(n - 3, 0, 0, m);
+        }
+        if (now - lastReveal >= REVEAL_MS && revealNext()) {
+            lastReveal = now;
+            world.playSound(loc(0, 1, 1), Sound.ITEM_BOOK_PAGE_TURN, 0.8f, 1.2f);
+            lastDraw = 0;
+        }
+        if (now - lastDraw > 250) { lastDraw = now; draw(now); }
+        sign();
+    }
+
+    /** Show the next dealt card (round-robin, like a real deal: every seat, then the dealer, again). */
+    private boolean revealNext() {
+        JsonObject r = round();
+        if (r == null || "betting".equals(status())) return false;
+        String best = null; int bestShown = Integer.MAX_VALUE;
+        List<String> keys = new ArrayList<>();
+        Map<String, Integer> total = new HashMap<>();
+        for (JsonElement e : r.getAsJsonArray("seats")) {
+            JsonObject x = e.getAsJsonObject();
+            JsonArray hands = x.getAsJsonArray("hands");
+            for (int h = 0; h < hands.size(); h++) {
+                String k = x.get("seat").getAsInt() + ":" + h;
+                keys.add(k); total.put(k, hands.get(h).getAsJsonObject().getAsJsonArray("cards").size());
+            }
+        }
+        keys.add("dealer"); total.put("dealer", r.getAsJsonObject("dealer").getAsJsonArray("cards").size());
+        for (String k : keys) {
+            int s = shown.getOrDefault(k, 0);
+            if (s < total.get(k) && s < bestShown) { best = k; bestShown = s; }
+        }
+        if (best == null) return false;
+        shown.merge(best, 1, Integer::sum);
+        lookAt(best);
+        return true;
+    }
+
+    private int visible(String key, int actual) { return Math.min(actual, shown.getOrDefault(key, 0)); }
+
+    // ------------------------------------------------------------ dealer
+    private void ensureDealer() {
+        if (dealer != null && dealer.isValid()) return;
+        Location l = loc(0, 0, 2);
+        if (!l.isChunkLoaded()) return;
+        l.setDirection(loc(0, 0, -1).toVector().subtract(l.toVector()));
+        dealer = world.spawn(l, ArmorStand.class, a -> {
+            a.setPersistent(false); a.setInvulnerable(true); a.setGravity(false); a.setArms(true); a.setBasePlate(false);
+            a.customName(Component.text("Dealer", net.kyori.adventure.text.format.NamedTextColor.GOLD)); a.setCustomNameVisible(true);
+            String skin = plugin.getConfig().getString("live-blackjack.dealer-skin", "");
+            @SuppressWarnings("deprecation")
+            ItemStack head = skin.isBlank() ? new ItemStack(Material.PLAYER_HEAD) : Items.head(Bukkit.getOfflinePlayer(skin), Component.text("Dealer"), List.of());
+            a.getEquipment().setHelmet(head);
+            a.getEquipment().setChestplate(leather(Material.LEATHER_CHESTPLATE, Color.fromRGB(20, 20, 24)));
+            a.getEquipment().setLeggings(leather(Material.LEATHER_LEGGINGS, Color.fromRGB(20, 20, 24)));
+            a.getEquipment().setBoots(leather(Material.LEATHER_BOOTS, Color.fromRGB(10, 10, 10)));
+            for (EquipmentSlot s : EquipmentSlot.values()) a.addEquipmentLock(s, ArmorStand.LockType.REMOVING_OR_CHANGING);
+            a.setRightArmPose(new EulerAngle(Math.toRadians(-40), 0, 0));
+            a.setLeftArmPose(new EulerAngle(Math.toRadians(-40), 0, 0));
+        });
+    }
+
+    private static ItemStack leather(Material m, Color c) {
+        ItemStack it = new ItemStack(m);
+        LeatherArmorMeta meta = (LeatherArmorMeta) it.getItemMeta();
+        meta.setColor(c); it.setItemMeta(meta);
+        return it;
+    }
+
+    /** Turn the dealer's head toward whoever gets the card, and flick the dealing arm. */
+    private void lookAt(String key) {
+        if (dealer == null) return;
+        double yaw = key.equals("dealer") ? 0 : -(Integer.parseInt(key.split(":")[0]) - 3) * 0.35;
+        dealer.setHeadPose(new EulerAngle(Math.toRadians(key.equals("dealer") ? 25 : 10), yaw, 0));
+        dealer.setRightArmPose(new EulerAngle(Math.toRadians(-75), yaw, 0));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> { if (dealer != null) dealer.setRightArmPose(new EulerAngle(Math.toRadians(-40), 0, 0)); }, 5L);
+    }
+
+    private void sign() {
+        if (sign == null) sign = new Holo(loc(0, 5.6, 3));
+        VipRooms.Room r = room();
+        sign.set(List.of(
+                Component.text("LIVE BLACKJACK", net.kyori.adventure.text.format.NamedTextColor.GOLD).decoration(TextDecoration.BOLD, true),
+                Component.text((r == null ? "" : r.label() + "  ·  ") + "min " + Fmt.coins(minBet()) + " coins", net.kyori.adventure.text.format.NamedTextColor.GRAY)));
+    }
+
+    // ------------------------------------------------------------ screen (640 x 256)
+    @SuppressWarnings("deprecation")
+    private static byte rgb(int r, int g, int b) { return MapPalette.matchColor(r, g, b); }
+    private static final byte FELT = rgb(16, 84, 46), FELT_DARK = rgb(10, 60, 32), CARD = rgb(245, 245, 240), BACK = rgb(150, 30, 40), INK = rgb(25, 25, 30);
+    private static final String[] HEART = {".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X.."}, DIAMOND = {"..X..", ".XXX.", "XXXXX", ".XXX.", "..X.."},
+            SPADE = {"..X..", ".XXX.", "XXXXX", "XXXXX", "..X.."}, CLUB = {".XXX.", ".XXX.", "XXXXX", "XXXXX", "..X.."};
+
+    private void card(int x, int y, String c) {
+        screen.fill(x, y, 22, 30, INK);
+        if (c == null) { screen.fill(x + 1, y + 1, 20, 28, BACK); screen.fill(x + 4, y + 4, 14, 22, rgb(190, 60, 70)); return; }
+        screen.fill(x + 1, y + 1, 20, 28, CARD);
+        char suit = c.charAt(c.length() - 1);
+        String rank = c.substring(0, c.length() - 1);
+        boolean red = suit == 'H' || suit == 'D';
+        byte col = red ? Screen.RED : INK;
+        screen.text(rank, x + 3, y + 3, 1, col);
+        String[] pip = suit == 'H' ? HEART : suit == 'D' ? DIAMOND : suit == 'S' ? SPADE : CLUB;
+        for (int r = 0; r < 5; r++) for (int k = 0; k < 5; k++) if (pip[r].charAt(k) == 'X') screen.fill(x + 6 + k * 2, y + 14 + r * 2, 2, 2, col);
+    }
+
+    private void cards(int x, int y, List<String> cs, int step) {
+        for (int i = 0; i < cs.size(); i++) card(x + i * step, y, cs.get(i));
+    }
+
+    private void draw(long now) {
+        screen.fill(0, 0, screen.width, screen.height, FELT);
+        screen.fill(0, 0, screen.width, 20, Screen.BLACK);
+        screen.text("LIVE BLACKJACK", 8, 4, 2, Screen.GOLD);
+        VipRooms.Room room = room();
+        String rl = (room == null ? "" : room.label().toUpperCase() + "   ") + "MIN " + Fmt.coins(minBet()) + "   BLACKJACK PAYS 6:5";
+        screen.text(rl, screen.width - 8 - Screen.textWidth(rl, 1), 7, 1, Screen.MUTED);
+        JsonObject r = round();
+        String st = status();
+        boolean live = "betting".equals(st) || "playing".equals(st) || showingResult();
+        long age = System.currentTimeMillis() - stateAt;
+        // dealer
+        screen.textCentered("DEALER", 320, 26, 1, Screen.MUTED);
+        if (r != null && live && !"betting".equals(st)) {
+            List<String> dc = strings(r.getAsJsonObject("dealer").getAsJsonArray("cards"));
+            int v = visible("dealer", dc.size());
+            List<String> show = new ArrayList<>();
+            for (int i = 0; i < v; i++) show.add("?".equals(dc.get(i)) ? null : dc.get(i));
+            cards(320 - (v * 26) / 2, 38, show, 26);
+            boolean hidden = dc.contains("?") || v < dc.size();
+            if (v > 0) screen.textCentered(hidden ? "?" : String.valueOf(r.getAsJsonObject("dealer").get("total").getAsInt()), 320, 72, 1, Screen.WHITE);
+        }
+        // status line
+        String line; byte lc = Screen.WHITE;
+        if (r == null || !live) { line = "PLACE YOUR BETS: CLICK A GREEN SPOT"; lc = Screen.GOLD; }
+        else if ("betting".equals(st)) { line = "BETS CLOSE IN " + secs(Math.max(0, r.get("closesInMs").getAsLong() - age)) + "   CLICK A GREEN SPOT TO JOIN"; lc = Screen.GOLD; }
+        else if ("playing".equals(st)) {
+            JsonObject t = r.getAsJsonObject("turn"); JsonObject s = seatOf(t.get("seat").getAsInt());
+            line = "SEAT " + t.get("seat").getAsInt() + "  " + (s == null ? "" : s.get("name").getAsString().toUpperCase()) + "  TO ACT  " + secs(Math.max(0, t.get("msLeft").getAsLong() - age));
+        } else {
+            int d = r.getAsJsonObject("dealer").get("total").getAsInt();
+            line = d > 21 ? "DEALER BUSTS" : "DEALER HAS " + d;
+        }
+        screen.textCentered(line, 320, 86, 1, lc);
+        // seats
+        for (int n = 1; n <= SEATS; n++) {
+            int x0 = (n - 1) * 128 + 2, y0 = 100;
+            JsonObject s = live ? seatOf(n) : null;
+            boolean turnHere = "playing".equals(st) && r.getAsJsonObject("turn").get("seat").getAsInt() == n;
+            screen.fill(x0, y0, 124, 154, turnHere ? Screen.GOLD : FELT_DARK);
+            screen.fill(x0 + 2, y0 + 2, 120, 150, FELT_DARK);
+            screen.text("SEAT " + n, x0 + 6, y0 + 5, 1, Screen.MUTED);
+            if (s == null) { screen.textCentered("OPEN", x0 + 62, y0 + 60, 2, rgb(60, 130, 80)); continue; }
+            String name = s.get("name").getAsString();
+            screen.text(name.length() > 14 ? name.substring(0, 14) : name, x0 + 6, y0 + 17, 1, Screen.WHITE);
+            screen.text(Fmt.coins(s.get("wager").getAsLong()), x0 + 6, y0 + 29, 1, Screen.GOLD);
+            JsonArray hands = s.getAsJsonArray("hands");
+            for (int h = 0; h < hands.size(); h++) {
+                JsonObject hand = hands.get(h).getAsJsonObject();
+                List<String> cs = strings(hand.getAsJsonArray("cards"));
+                int v = visible(n + ":" + h, cs.size());
+                int y = y0 + 42 + h * 48;
+                cards(x0 + 6, y, cs.subList(0, v), Math.min(16, cs.size() > 1 ? 90 / (cs.size() - 1) : 16));
+                if (v == cs.size() && v > 0) {
+                    String tot = String.valueOf(hand.get("total").getAsInt());
+                    byte tc = hand.get("total").getAsInt() > 21 ? Screen.RED : Screen.WHITE;
+                    screen.text(tot, x0 + 6, y + 33, 1, tc);
+                    if (turnHere && h == s.get("active").getAsInt() && hands.size() > 1) screen.text("<", x0 + 26, y + 33, 1, Screen.GOLD);
+                }
+            }
+            if ("done".equals(st)) {
+                long w = s.get("wager").getAsLong(), pay = s.get("payout").getAsLong();
+                String res = pay > w ? "+" + Fmt.coins(pay - w) : pay == w ? "PUSH" : "LOSE";
+                boolean bj = false;
+                for (JsonElement h : hands) bj |= "blackjack".equals(h.getAsJsonObject().get("result").getAsString());
+                if (bj) res = "BLACKJACK";
+                screen.fill(x0 + 2, y0 + 132, 120, 20, pay > w ? rgb(30, 120, 60) : pay == w ? Screen.PANEL : rgb(120, 30, 40));
+                screen.textCentered(res, x0 + 62, y0 + 138, 1, Screen.WHITE);
+            } else if (turnHere) {
+                long left = Math.max(0, r.getAsJsonObject("turn").get("msLeft").getAsLong() - age);
+                long full = plugin.getConfig().getLong("live-blackjack.turn-sec", 20) * 1000;
+                screen.fill(x0 + 4, y0 + 146, (int) (116 * Math.min(1.0, left / (double) full)), 4, left < 5000 ? Screen.RED : Screen.GOLD);
+            }
+        }
+        screen.show();
+    }
+
+    @Override public void removeHolos() {
+        screen.remove();
+        if (dealer != null) { dealer.remove(); dealer = null; }
+        if (sign != null) { sign.remove(); sign = null; }
+    }
+}

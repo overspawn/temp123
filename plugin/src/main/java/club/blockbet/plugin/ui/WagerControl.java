@@ -26,14 +26,16 @@ public final class WagerControl {
         this.plugin = plugin;
         this.p = p;
         this.slots = slots;
-        this.wager = clamp(plugin, Fmt.units(plugin.getConfig().getDouble("default-wager", 1)));
+        this.floor = plugin.rooms() == null ? 0 : plugin.rooms().minWager(p);   // VIP rooms raise the minimum
+        this.wager = Math.max(min(), clamp(plugin, Fmt.units(plugin.getConfig().getDouble("default-wager", 1))));
     }
+    private final long floor;
 
     /** What to run after the player typed an amount in chat: redraw the menu (the wager changed) and re-open it. */
     public WagerControl reopen(Runnable r) { this.reopen = r; return this; }
 
     public long wager() { return wager; }
-    public long min() { return min(plugin); }
+    public long min() { return Math.max(floor, min(plugin)); }
     public long max() { return max(plugin); }
     public static long min(BlockBet plugin) { return Fmt.units(plugin.getConfig().getDouble("min-wager", 0.10)); }
     public static long max(BlockBet plugin) { return Fmt.units(plugin.getConfig().getDouble("max-wager", 1000)); }

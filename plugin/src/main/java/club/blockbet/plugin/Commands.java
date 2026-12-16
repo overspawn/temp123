@@ -47,6 +47,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
             case "keno" -> gate(p, () -> new club.blockbet.plugin.game.KenoMenu(plugin, p, null).open());
             case "crates" -> gate(p, () -> new club.blockbet.plugin.game.CratesMenu(plugin, p).open());
             case "race" -> race(p);
+            case "livebj" -> club.blockbet.plugin.station.LiveBlackjackTable.command(p, args);
             case "ref" -> ref(p, args);
             case "leaderboard" -> {
                 if (args.length > 0) new RanksMenu(plugin, p, args[0], "all").open();

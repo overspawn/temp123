@@ -337,7 +337,8 @@ export function tableView(db, station, game, viewerId = null, now = Date.now()) 
 export function physicalActive(db, userId) {
   return !!(db.prepare("SELECT 1 FROM rounds WHERE user_id = ? AND status = 'open' AND json_extract(state, '$.physical') = 1").get(userId)
     || db.prepare("SELECT 1 FROM table_bets b JOIN table_rounds r ON r.id = b.round_id WHERE b.user_id = ? AND b.status = 'open' AND r.status IN ('betting','running')").get(userId)
-    || db.prepare("SELECT 1 FROM jackpot_entries e JOIN jackpot_rounds j ON j.id = e.round_id WHERE e.user_id = ? AND j.status = 'open' AND j.station <> 'menu'").get(userId));
+    || db.prepare("SELECT 1 FROM jackpot_entries e JOIN jackpot_rounds j ON j.id = e.round_id WHERE e.user_id = ? AND j.status = 'open' AND j.station <> 'menu'").get(userId)
+    || db.prepare("SELECT 1 FROM livebj_seats s JOIN livebj_rounds r ON r.id = s.round_id WHERE s.user_id = ? AND s.status = 'open' AND r.status IN ('betting','playing')").get(userId));
 }
 export function menuActive(db, userId) {
   return !!(db.prepare("SELECT 1 FROM rounds WHERE user_id = ? AND status = 'open' AND COALESCE(json_extract(state, '$.physical'), 0) = 0").get(userId)

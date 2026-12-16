@@ -112,6 +112,9 @@ export const config = {
   tables: { rouletteBetSec: num('TABLE_ROULETTE_BET_SEC', 15), crashBetSec: num('TABLE_CRASH_BET_SEC', 10), coinflipExpireSec: num('TABLE_COINFLIP_EXPIRE_SEC', 300),
     horsesBetSec: num('TABLE_HORSES_BET_SEC', 30), horsesRaceSec: num('TABLE_HORSES_RACE_SEC', 16) },
 
+  // Live blackjack tables (dealer + up to 5 seats): betting window after the first bet, and each seat's time to act.
+  liveBlackjack: { betSec: num('LIVEBJ_BET_SEC', 15), turnSec: num('LIVEBJ_TURN_SEC', 20) },
+
   // VIP tiers by total coins wagered. rakeback = share of the house edge returned on every bet.
   tiers: [
     { name: 'Bronze', minWagered: 0, rakeback: 0.05, daily: 100 },

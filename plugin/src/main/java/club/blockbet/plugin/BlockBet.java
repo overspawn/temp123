@@ -50,7 +50,7 @@ public final class BlockBet extends JavaPlugin implements Listener {
         pm.registerEvents(worldAccess, this);
         pm.registerEvents(chatPrompt, this);
         for (String name : List.of("casino", "coinflip", "crash", "mines", "roulette", "jackpot", "plinko", "blackjack", "dice", "limbo", "slots", "keno", "crates", "race", "ref", "leaderboard", "rewards",
-                "daily", "rakeback", "settings", "deposit", "balance", "tip", "fair", "terms", "selfexclude")) {
+                "daily", "rakeback", "settings", "deposit", "balance", "tip", "fair", "terms", "selfexclude", "livebj")) {
             PluginCommand c = getCommand(name);
             if (c != null) { c.setExecutor(commands); c.setTabCompleter(commands); }
         }
@@ -62,6 +62,10 @@ public final class BlockBet extends JavaPlugin implements Listener {
         mapRepair = new club.blockbet.plugin.station.MapRepair(this);
         pm.registerEvents(mapRepair, this);
         pm.registerEvents(new Lobby(this), this);
+        rooms = new VipRooms(this);
+        pm.registerEvents(rooms, this);
+        PluginCommand rc = getCommand("bbroom");
+        if (rc != null) { rc.setExecutor(rooms); rc.setTabCompleter(rooms); }
         pm.registerEvents(new Rain(this), this);
         StationCommand sc = new StationCommand(this);
         PluginCommand stc = getCommand("bbstation");
@@ -103,6 +107,9 @@ public final class BlockBet extends JavaPlugin implements Listener {
         bigWins.maybeAnnounce(p, game, payout - wager);
         if (p.isOnline()) profiles.refresh(p);
     }
+
+    private VipRooms rooms;
+    public VipRooms rooms() { return rooms; }
 
     public Api api() { return api; }
     public TermsFlow terms() { return terms; }

@@ -33,7 +33,8 @@ const refuse = (why) => { throw new ReserveError(why); };
 
 export function exposure(db) {
   const solo = one(db, "SELECT COALESCE(SUM(exposure),0) e FROM rounds WHERE status = 'open'").e
-    + one(db, "SELECT COALESCE(SUM(exposure),0) e FROM crate_battles WHERE status = 'open'").e;   // player crate battles waiting for seats
+    + one(db, "SELECT COALESCE(SUM(exposure),0) e FROM crate_battles WHERE status = 'open'").e   // player crate battles waiting for seats
+    + one(db, "SELECT COALESCE(SUM(exposure),0) e FROM livebj_rounds WHERE status IN ('betting','playing')").e;   // live blackjack seats
   const tables = liveTableExposure(db).reduce((a, t) => a + t.worst, 0);
   return { solo, tables, total: solo + tables };
 }

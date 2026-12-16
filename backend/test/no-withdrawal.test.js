@@ -35,7 +35,7 @@ test('admin functions never write to the database', () => {
 
 test('balances only change through deposits, games and rule-based bonuses', () => {
   // Every place in the code that adds to a balance must be one of the known, rule-based paths.
-  const files = ['ledger.js', 'games/crash.js', 'games/mines.js', 'games/jackpot.js', 'games/roulette.js', 'games/coinflip.js', 'games/plinko.js', 'games/table.js', 'server.js', 'watcher.js', 'admin.js', 'leaderboard.js', 'testcoins.js', 'tips.js', 'promo.js', 'staff.js', 'games/crates.js'];
+  const files = ['ledger.js', 'games/crash.js', 'games/mines.js', 'games/jackpot.js', 'games/roulette.js', 'games/coinflip.js', 'games/plinko.js', 'games/table.js', 'server.js', 'watcher.js', 'admin.js', 'leaderboard.js', 'testcoins.js', 'tips.js', 'promo.js', 'staff.js', 'games/crates.js', 'games/livebj.js'];
   // Table games: settleTableBet pays a finished bet by the game's rules; refundTableBet returns an unanswered coinflip challenge.
   const allowed = ['creditDeposit', 'placeBet', 'settleRound', 'claimDaily', 'claimRakeback', 'settleJackpotRound', 'settleTableBet', 'refundTableBet', 'grantTestCoins', 'credit', 'tip', 'resetOne'];
   for (const f of files) {
