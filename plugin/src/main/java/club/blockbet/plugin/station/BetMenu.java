@@ -36,6 +36,10 @@ public final class BetMenu extends Menu {
     private String choice;
     private int settingIdx;
     private int[] optionSlots;
+    private boolean stay;
+
+    /** Keep the menu open after confirming, so the player can click again and again (plinko). */
+    public BetMenu stayOpen() { stay = true; return this; }
 
     public BetMenu(BlockBet plugin, Player p, String title, List<Option> options, String preselect, Setting setting, String verb, Confirm confirm) {
         super(p, 3, Theme.ACCENT.text(p, title).decoration(TextDecoration.BOLD, true));
@@ -78,7 +82,8 @@ public final class BetMenu extends Menu {
         for (int i = 0; i < optionSlots.length; i++) if (slot == optionSlots[i]) { choice = options.get(i).value(); ping(); draw(); return; }
         if (slot == SETTING && setting != null) { settingIdx = (settingIdx + 1) % setting.values().size(); ping(); draw(); return; }
         if (slot == CONFIRM) {
-            viewer.closeInventory();
+            if (stay) viewer.playSound(viewer.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.4f, 1.6f);
+            else viewer.closeInventory();
             confirm.run(viewer, choice, setting == null ? null : setting.values().get(settingIdx), wager.wager());
         }
     }

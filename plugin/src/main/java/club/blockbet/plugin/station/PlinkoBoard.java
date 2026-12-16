@@ -4,6 +4,7 @@ import club.blockbet.plugin.BlockBet;
 import club.blockbet.plugin.Fmt;
 import club.blockbet.plugin.Theme;
 import club.blockbet.plugin.game.PlinkoMenu;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -71,21 +72,27 @@ public final class PlinkoBoard extends Station {
                 new BetMenu.Option("low", Material.LIME_WOOL, Theme.WIN, "Low risk (up to " + PlinkoMenu.fmtMult(PlinkoMenu.TABLES[0][0]) + ")"),
                 new BetMenu.Option("medium", Material.YELLOW_WOOL, Theme.GOLD, "Medium risk (up to " + PlinkoMenu.fmtMult(PlinkoMenu.TABLES[1][0]) + ")"),
                 new BetMenu.Option("high", Material.RED_WOOL, Theme.LOSS, "High risk (up to " + PlinkoMenu.fmtMult(PlinkoMenu.TABLES[2][0]) + ")")),
-                pre, null, "DROP BALL", (pl, risk, s, wager) -> {
+                pre, new BetMenu.Setting("Balls", List.of("1", "2", "3", "5", "10"), List.of("1 ball", "2 balls", "3 balls", "5 balls", "10 balls"), 0),
+                "DROP", (pl, risk, s, wager) -> {
             JsonObject body = new JsonObject();
-            body.addProperty("risk", risk); body.addProperty("wager", wager);
-            plugin.api().then(plugin.api().post(pl, "/table/plinko", body), r -> {
+            body.addProperty("risk", risk); body.addProperty("wager", wager); body.addProperty("count", Integer.parseInt(s));
+            plugin.api().then(plugin.api().post(pl, "/table/plinko/multi", body), res -> {
+              JsonArray all = res.getAsJsonArray("balls");
+              if (!res.get("error").isJsonNull()) Theme.send(pl, Theme.LOSS.text(pl, "Dropped " + all.size() + " of " + s + ": " + res.get("error").getAsString()));
+              for (int n = 0; n < all.size(); n++) {
+                JsonObject r = all.get(n).getAsJsonObject();
                 Ball ball = new Ball();
                 ball.player = pl.getUniqueId(); ball.name = pl.getName(); ball.bet = wager;
                 ball.payout = r.get("payout").getAsLong(); ball.mult = r.get("multiplier").getAsDouble();
                 ball.bin = r.get("bin").getAsInt(); ball.risk = PlinkoMenu.RISKS.indexOf(risk);
                 var path = r.getAsJsonArray("path"); ball.path = new int[path.size()];
                 for (int i = 0; i < ball.path.length; i++) ball.path[i] = path.get(i).getAsInt();
-                ball.start = System.currentTimeMillis();
+                ball.start = System.currentTimeMillis() + n * 180L;   // one after another
                 balls.add(ball);
-                world.playSound(loc(0, 4, 1), Sound.BLOCK_DISPENSER_DISPENSE, 0.8f, 1.2f);
+              }
+              world.playSound(loc(0, 4, 1), Sound.BLOCK_DISPENSER_DISPENSE, 0.8f, 1.2f);
             }, err -> Theme.send(pl, Theme.LOSS.text(pl, CoinflipTable.cap(err))));
-        }).open();
+        }).stayOpen().open();
     }
 
     @Override public void tick(long now) {
@@ -171,6 +178,7 @@ public final class PlinkoBoard extends Station {
         // balls
         for (Ball b : balls) {
             double t = (now - b.start) / (double) STEP_MS;
+            if (t < 0) continue;                       // not dropped yet
             int k = Math.min(ROWS, (int) t);
             double f = Math.min(1, t - k);
             int rights = 0; for (int i = 0; i < k; i++) rights += b.path[i];

@@ -82,6 +82,7 @@ export const HANDLERS = {
   'POST /bet/coinflip': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'coinflip', b.wager, coinflip(b.side, b.wager)),
   'POST /bet/roulette': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'roulette', b.wager, roulette(b.color, b.wager)),
   'POST /bet/plinko': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager)),
+  'POST /bet/plinko/multi': (db, u, b) => menuGame(db, u) && balls(b.count, () => L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager))),
   'POST /bet/dice': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'dice', b.wager, dice(b.target, b.side, b.wager)),
   'POST /bet/limbo': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'limbo', b.wager, limbo(b.target, b.wager)),
   'POST /bet/tumble': (db, u, b) => menuGame(db, u) && L.placeBet(db, u.id, 'slots', b.wager, tumble(b.wager)),
@@ -132,6 +133,7 @@ export const HANDLERS = {
   'POST /table/coinflip/open': (db, u, b) => tableGame(db, u) && TB.openTableCoinflip(db, u.id, b.station, b.side, b.wager),
   'POST /table/coinflip/join': (db, u, b) => tableGame(db, u) && TB.joinTableCoinflip(db, u.id, b.station),
   'POST /table/plinko': (db, u, b) => tableGame(db, u) && L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager)),
+  'POST /table/plinko/multi': (db, u, b) => tableGame(db, u) && balls(b.count, () => L.placeBet(db, u.id, 'plinko', b.wager, plinko(b.risk, b.wager))),
   'POST /table/coinflip/cancel': (db, u, b) => TB.cancelTableCoinflip(db, u.id, b.station),
   'POST /table/mines/start': (db, u, b) => tableGame(db, u) && startMines(db, u.id, b.wager, b.mines, true),
   'GET /table/mines/open': (db, u) => ({ round: openMines(db, u.id, true) }),
@@ -152,6 +154,16 @@ export const HANDLERS = {
 };
 export const ROUTES = Object.keys(HANDLERS);
 
+// Up to 10 plinko balls in one click: each ball is its own bet (own nonce, own reserve check). Stops at the
+// first ball that is refused (balance, reserve) and returns the balls that dropped; nothing is half-done.
+function balls(count, one) {
+  if (!Number.isInteger(count) || count < 1 || count > 10) throw new Error('drop 1 to 10 balls at once');
+  const out = []; let error = null;
+  for (let i = 0; i < count; i++) {
+    try { out.push(one()); } catch (e) { if (!out.length) throw e; error = e.message; break; }
+  }
+  return { balls: out, error, balance: out[out.length - 1].balance };
+}
 function menuGame(db, u) { TB.assertNotPhysical(db, u.id); return true; }
 function tableGame(db, u) { TB.assertNotMenu(db, u.id); return true; }
 // Physical jackpot stations get their own pots; 'menu' is reserved for the /jackpot menu.
