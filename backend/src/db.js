@@ -1,7 +1,19 @@
 import { DatabaseSync } from 'node:sqlite';
+import { existsSync, statSync } from 'node:fs';
 import { config } from './config.js';
 
+// Scripts run as root (to read backend.env) must not leave root-owned database files behind: switch to the
+// database file's owner (the blockbet user) before opening it.
+function dropToOwner(path) {
+  if (path === ':memory:' || typeof process.getuid !== 'function' || process.getuid() !== 0 || !existsSync(path)) return;
+  const st = statSync(path);
+  if (st.uid === 0) return;
+  process.setgid(st.gid);
+  process.setuid(st.uid);
+}
+
 export function openDb(path = ':memory:') {
+  dropToOwner(path);
   const db = new DatabaseSync(path);
   db.exec(`
     PRAGMA journal_mode = WAL;

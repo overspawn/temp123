@@ -1,5 +1,27 @@
 // Central config. All money rules live here, server-side; the plugin never decides amounts.
+import { readFileSync, existsSync } from 'node:fs';
 const env = process.env;
+
+// The backend service gets its settings from systemd (EnvironmentFile). The scripts in scripts/ are run by hand, so
+// they read the same file here: /etc/blockbet/backend.env (or BLOCKBET_ENV_FILE). Variables already set win.
+// The file is root-only, so run scripts as root; openDb then switches to the database's owner (src/db.js).
+function loadEnvFile() {
+  const file = env.BLOCKBET_ENV_FILE ?? '/etc/blockbet/backend.env';
+  if (env.INVOCATION_ID || !existsSync(file)) return;     // INVOCATION_ID: running under systemd, already loaded
+  let text;
+  try { text = readFileSync(file, 'utf8'); } catch {
+    console.error(`Can't read ${file}: run this as root (without sudo -u blockbet).`);
+    process.exit(1);
+  }
+  for (const line of text.split('\n')) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/);
+    if (!m || env[m[1]] !== undefined) continue;
+    let v = m[2].trim();
+    if (v.length >= 2 && (v[0] === '"' || v[0] === "'") && v.at(-1) === v[0]) v = v.slice(1, -1);
+    env[m[1]] = v;
+  }
+}
+loadEnvFile();
 const num = (k, d) => (env[k] !== undefined ? Number(env[k]) : d);
 
 export const config = {

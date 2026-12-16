@@ -7,6 +7,8 @@
 // The starting reserve is RESERVE_START in /etc/blockbet/backend.env, recorded the first time the backend starts.
 import { openDb } from '../src/db.js';
 import { config } from '../src/config.js';
+import { existsSync } from 'node:fs';
+if (!existsSync(config.dbPath)) { console.error(`No database at ${config.dbPath}: check DB_PATH in /etc/blockbet/backend.env.`); process.exit(1); }
 import { reserveState, adjustReserve, reconcile } from '../src/reserve.js';
 import { tx } from '../src/ledger.js';
 

@@ -46,8 +46,8 @@ RESERVE_START=2500000          # 25,000 coins, recorded the first time; later ch
 Change it later (run as root on the server; amounts in coins, negative to take money out):
 
 ```
-cd /opt/blockbet/backend && sudo -u blockbet node --experimental-sqlite scripts/reserve.js show
-cd /opt/blockbet/backend && sudo -u blockbet node --experimental-sqlite scripts/reserve.js adjust 10000 "owner top-up"
+cd /opt/blockbet/backend && node --experimental-sqlite scripts/reserve.js show
+cd /opt/blockbet/backend && node --experimental-sqlite scripts/reserve.js adjust 10000 "owner top-up"
 ```
 
 The same adjust command run twice on the same day is refused the second time (duplicate protection).
@@ -64,7 +64,7 @@ STAFF_UUIDS=uuid-one,uuid-two
 Then reset them to 500 staff coins each (any time, as often as you like):
 
 ```
-cd /opt/blockbet/backend && sudo -u blockbet node --experimental-sqlite scripts/staff.js reset
+cd /opt/blockbet/backend && node --experimental-sqlite scripts/staff.js reset
 ```
 
 Staff coins are promo coins: house games only, winnings stay staff coins, and the reserve never counts them. A reset

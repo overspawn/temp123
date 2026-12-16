@@ -4,6 +4,8 @@
 // Safe while the backend runs. Staff coins never count toward the reserve (see src/staff.js).
 import { openDb } from '../src/db.js';
 import { config } from '../src/config.js';
+import { existsSync } from 'node:fs';
+if (!existsSync(config.dbPath)) { console.error(`No database at ${config.dbPath}: check DB_PATH in /etc/blockbet/backend.env.`); process.exit(1); }
 import { resetStaff } from '../src/staff.js';
 import { reserveState } from '../src/reserve.js';
 
