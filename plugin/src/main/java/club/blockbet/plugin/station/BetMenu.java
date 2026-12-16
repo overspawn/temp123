@@ -46,7 +46,8 @@ public final class BetMenu extends Menu {
         this.wager = new WagerControl(plugin, p, WAGER).reopen(() -> { draw(); open(); });
         this.choice = preselect != null ? preselect : options.isEmpty() ? null : options.get(0).value();
         this.settingIdx = setting == null ? 0 : setting.start();
-        optionSlots = switch (options.size()) { case 1 -> new int[]{4}; case 2 -> new int[]{3, 5}; case 3 -> new int[]{2, 4, 6}; default -> new int[0]; };
+        optionSlots = switch (options.size()) { case 1 -> new int[]{4}; case 2 -> new int[]{3, 5}; case 3 -> new int[]{2, 4, 6}; case 4 -> new int[]{1, 3, 5, 7};
+            case 5 -> new int[]{0, 2, 4, 6, 8}; case 6 -> new int[]{1, 2, 3, 5, 6, 7}; case 7 -> new int[]{1, 2, 3, 4, 5, 6, 7}; default -> new int[0]; };
         if (preselect != null) optionSlots = new int[0]; // the player already chose at the station
         inv.setItem(CLOSE, Items.of(Material.BARRIER, Theme.MUTED.text(p, "Cancel"), List.of()));
         draw();

@@ -38,7 +38,12 @@ import org.bukkit.scheduler.BukkitTask;
 public final class HorseBooth extends Station {
     static final String[] NAMES = {"Thunder", "Biscuit", "Comet", "Pickles", "Rocket"};
     static final Horse.Color[] COLOURS = {Horse.Color.BLACK, Horse.Color.CHESTNUT, Horse.Color.WHITE, Horse.Color.CREAMY, Horse.Color.DARK_BROWN};
-    private static final byte[] LANE_COL = {Screen.RED, Screen.BLUE, Screen.GREEN, Screen.GOLD, Screen.ORANGE};
+    private static final byte[] LANE_COL = {Screen.RED, Screen.BLUE, Screen.GREEN, Screen.YELLOW, Screen.ORANGE};
+    static final net.kyori.adventure.text.format.NamedTextColor[] NAME_COL = {net.kyori.adventure.text.format.NamedTextColor.RED, net.kyori.adventure.text.format.NamedTextColor.BLUE,
+            net.kyori.adventure.text.format.NamedTextColor.GREEN, net.kyori.adventure.text.format.NamedTextColor.YELLOW, net.kyori.adventure.text.format.NamedTextColor.GOLD};
+    static final org.bukkit.Color[] DYE = {org.bukkit.Color.RED, org.bukkit.Color.BLUE, org.bukkit.Color.LIME, org.bukkit.Color.YELLOW, org.bukkit.Color.ORANGE};
+    private int leader = -1;
+    private long lastTickSound;
 
     private final Screen screen;
     private final Horse[] horses = new Horse[5];
@@ -88,7 +93,11 @@ public final class HorseBooth extends Station {
                 h.setAI(false); h.setInvulnerable(true); h.setSilent(true); h.setPersistent(false);
                 h.setTamed(true); h.setAdult(); h.setColor(COLOURS[lane]); h.setStyle(Horse.Style.NONE);
                 h.getInventory().setSaddle(new org.bukkit.inventory.ItemStack(Material.SADDLE));
-                h.customName(Theme.TEXT.text(null, "#" + (lane + 1) + " " + NAMES[lane]));
+                org.bukkit.inventory.ItemStack armour = new org.bukkit.inventory.ItemStack(Material.LEATHER_HORSE_ARMOR);
+                org.bukkit.inventory.meta.LeatherArmorMeta am = (org.bukkit.inventory.meta.LeatherArmorMeta) armour.getItemMeta();
+                am.setColor(DYE[lane]); armour.setItemMeta(am);
+                h.getInventory().setArmor(armour);
+                h.customName(Component.text("#" + (lane + 1) + " " + NAMES[lane], NAME_COL[lane]).decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true));
                 h.setCustomNameVisible(true);
                 h.addScoreboardTag("blockbet-holo");
             });
@@ -114,7 +123,7 @@ public final class HorseBooth extends Station {
         if (r != null && "running".equals(r.get("status").getAsString())) { Theme.send(p, Theme.MUTED.text(p, "This race is running. Bet on the next one.")); return; }
         JsonArray o = odds();
         if (o == null) { Theme.send(p, Theme.MUTED.text(p, "Loading the odds, try again in a second.")); lastPollMs = 0; return; }
-        Material[] icons = {Material.RED_WOOL, Material.BLUE_WOOL, Material.LIME_WOOL, Material.YELLOW_WOOL, Material.ORANGE_WOOL};
+        Material[] icons = {Material.RED_WOOL, Material.BLUE_WOOL, Material.LIME_WOOL, Material.YELLOW_WOOL, Material.ORANGE_WOOL};   // same colours as the horses
         List<BetMenu.Option> opts = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
             double m = o.get(i).getAsJsonObject().get("multiplier").getAsDouble();
@@ -125,7 +134,9 @@ public final class HorseBooth extends Station {
             JsonObject body = new JsonObject();
             body.addProperty("station", id); body.addProperty("lane", Integer.parseInt(lane)); body.addProperty("wager", w);
             plugin.api().then(plugin.api().post(pl, "/table/horses", body), res -> {
-                Theme.send(pl, Theme.MUTED.text(pl, "You backed #" + (Integer.parseInt(lane) + 1) + " " + NAMES[Integer.parseInt(lane)] + " with " + Fmt.coins(w) + " coins. Watch the track!"));
+                int ln = Integer.parseInt(lane);
+                Theme.send(pl, Theme.MUTED.text(pl, "You backed ").append(Component.text("#" + (ln + 1) + " " + NAMES[ln], NAME_COL[ln]))
+                        .append(Theme.MUTED.text(pl, " with " + Fmt.coins(w) + " coins. Click the booth again to back another horse.")));
                 pl.playSound(pl.getLocation(), Sound.ENTITY_HORSE_AMBIENT, 0.7f, 1.2f);
                 state = res; stateAt = System.currentTimeMillis(); lastPollMs = 0;
             }, err -> Theme.send(pl, Theme.LOSS.text(pl, CoinflipTable.cap(err))));
@@ -140,6 +151,19 @@ public final class HorseBooth extends Station {
         boolean running = r != null && "running".equals(r.get("status").getAsString());
         poll(now, running ? 500 : 1000, "/table/state", this::onState, "station", id, "game", "horses");
         if (running && runner == null) startRunner();
+        JsonArray o = odds();
+        if (o != null && !running) for (int i = 0; i < 5; i++) if (horses[i] != null)
+            horses[i].customName(Component.text("#" + (i + 1) + " " + NAMES[i] + " ", NAME_COL[i]).decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true)
+                    .append(Component.text(Fmt.mult(o.get(i).getAsJsonObject().get("multiplier").getAsDouble()), net.kyori.adventure.text.format.NamedTextColor.WHITE)));
+        if (r != null && "betting".equals(r.get("status").getAsString()) && !r.get("closesInMs").isJsonNull()) {
+            long left = r.get("closesInMs").getAsLong() - (now - stateAt);
+            if (left <= 10_000 && left > 0 && now - lastTickSound >= 1000) {
+                lastTickSound = now;
+                world.playSound(loc(0, 1, 1), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, left <= 3000 ? 2f : 1.4f);
+                announce(Component.text("Race starts in " + secs(left) + "!  ", net.kyori.adventure.text.format.NamedTextColor.GOLD)
+                        .append(Component.text("Click the booth to bet", net.kyori.adventure.text.format.NamedTextColor.GRAY)));
+            }
+        }
         if (!running && runner == null && now > showWinnerUntil) for (int i = 0; i < 5; i++) if (horses[i] != null) horses[i].teleport(at(i, startZ()));
         if (now - lastDraw > 500) draw(now);
     }
@@ -159,15 +183,36 @@ public final class HorseBooth extends Station {
             long t = r.get("elapsedMs").getAsLong() + (System.currentTimeMillis() - stateAt);
             long race = r.get("raceMs").getAsLong();
             JsonArray order = r.getAsJsonArray("order");
+            int lead = -1; double best = -1;
             for (int rank = 0; rank < 5; rank++) {
                 int lane = order.get(rank).getAsInt();
                 if (horses[lane] == null || !horses[lane].isValid()) continue;
-                double z = startZ() + (finishZ() - startZ()) * progress(lane, rank, t, race);
+                double pr = progress(lane, rank, t, race);
+                if (pr > best) { best = pr; lead = lane; }
+                double z = startZ() + (finishZ() - startZ()) * pr;
                 horses[lane].teleport(at(lane, z));
+                if (pr < 1) world.spawnParticle(Particle.DUST, at(lane, z - 0.8).add(0, 0.3, 0), 3, 0.2, 0.1, 0.2, 0,
+                        new Particle.DustOptions(DYE[lane], 1.3f));
             }
-            if (t % 1000 < 60) world.playSound(at(2, startZ() + (finishZ() - startZ()) * Math.min(1, t / (double) race)), Sound.ENTITY_HORSE_GALLOP, 0.9f, 1f);
+            if (t % 400 < 60) world.playSound(at(2, startZ() + (finishZ() - startZ()) * Math.min(1, best)), Sound.ENTITY_HORSE_GALLOP, 1f, 0.9f + (float) Math.random() * 0.3f);
+            if (lead >= 0 && lead != leader && best < 0.97) {
+                leader = lead;
+                announce(Component.text("#" + (lead + 1) + " " + NAMES[lead], NAME_COL[lead]).decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true)
+                        .append(Component.text(best < 0.15 ? " breaks out in front!" : best > 0.75 ? " leads down the stretch!" : " takes the lead!", net.kyori.adventure.text.format.NamedTextColor.WHITE)));
+                world.playSound(horses[lead].getLocation(), Sound.ENTITY_HORSE_ANGRY, 0.8f, 1.2f);
+            }
         }, 1L, 1L);
-        world.playSound(at(2, startZ()), Sound.ENTITY_HORSE_ANGRY, 1f, 1f);
+        leader = -1;
+        world.playSound(at(2, startZ()), Sound.BLOCK_BELL_USE, 2f, 1f);
+        world.playSound(at(2, startZ()), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 2f, 1f);
+        announce(Component.text("And they're off!", net.kyori.adventure.text.format.NamedTextColor.GOLD).decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true));
+    }
+
+    /** A line above the hotbar for everyone near the track or the booth (works on every client version). */
+    private void announce(Component c) {
+        Location mid = at(2, (startZ() + finishZ()) / 2);
+        for (Player p : world.getPlayers())
+            if (p.getLocation().distanceSquared(mid) < 70 * 70 || p.getLocation().distanceSquared(loc(0, 1, 1)) < 30 * 30) p.sendActionBar(c);
     }
 
     private void onState(JsonObject s) {
@@ -183,10 +228,14 @@ public final class HorseBooth extends Station {
         if (runner != null) { runner.cancel(); runner = null; }
         if (horses[lastWinner] != null) {
             Location l = horses[lastWinner].getLocation().add(0, 2, 0);
-            world.spawnParticle(Particle.FIREWORK, l, 40, 0.6, 0.6, 0.6, 0.1);
-            world.playSound(l, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
+            world.spawnParticle(Particle.FIREWORK, l, 60, 0.8, 0.8, 0.8, 0.15);
+            world.spawnParticle(Particle.DUST, l, 40, 0.8, 0.8, 0.8, 0, new Particle.DustOptions(DYE[lastWinner], 2f));
+            world.playSound(l, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 2f, 1f);
+            world.playSound(l, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.5f, 1f);
         }
         final int w = lastWinner;
+        announce(Component.text("#" + (w + 1) + " " + NAMES[w], NAME_COL[w]).decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true)
+                .append(Component.text(" wins the race!", net.kyori.adventure.text.format.NamedTextColor.WHITE)));
         settlePlayers(last, "Horses", (p, t) -> Theme.MUTED.text(p, "#" + (w + 1) + " " + NAMES[w] + " won the race. ").append(result(p, t[0], t[1])));
     }
 
