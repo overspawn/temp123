@@ -27,7 +27,7 @@ import org.bukkit.block.data.BlockData;
  */
 public final class MapStyle {
     // the casino building (world "casino"); outer walls sit on the edges of the box, the inner box is inside them
-    static final int X0 = 238, X1 = 346, Z0 = 148, Z1 = 228, Y0 = 40, Y1 = 100;
+    static final int X0 = 236, X1 = 348, Z0 = 146, Z1 = 230, Y0 = 40, Y1 = 102;
     static final int IX0 = 244, IX1 = 341, IZ0 = 154, IZ1 = 222;
     // the ground floor's main hall, between the two side halls: the only place that gets carpet
     static final int HX0 = 264, HX1 = 316, HFLOOR = 43;
@@ -54,6 +54,11 @@ public final class MapStyle {
             SWAP.put(w + "_fence", "dark_oak_fence");
             SWAP.put(w + "_fence_gate", "dark_oak_fence_gate");
         }
+        SWAP.put("jungle_planks", "dark_oak_planks");
+        SWAP.put("jungle_slab", "dark_oak_slab");
+        SWAP.put("jungle_stairs", "dark_oak_stairs");
+        SWAP.put("diorite", "polished_diorite");
+        SWAP.put("end_stone", "quartz_block");
         SWAP.put("andesite", "polished_andesite");
         SWAP.put("stone", "polished_andesite");
         SWAP.put("gravel", "polished_andesite");
@@ -77,6 +82,13 @@ public final class MapStyle {
     private static boolean inner(int x, int z) { return x >= IX0 && x <= IX1 && z >= IZ0 && z <= IZ1; }
 
     private BlockData swapped(Block b) {
+        // iron trapdoor ledges and trim become quartz slabs; the ones in front of a ceiling lamp stay (that grille is the light)
+        if (b.getType() == Material.IRON_TRAPDOOR && b.getBlockData() instanceof org.bukkit.block.data.type.TrapDoor t && !t.isOpen()) {
+            for (org.bukkit.block.BlockFace f : new org.bukkit.block.BlockFace[]{org.bukkit.block.BlockFace.UP, org.bukkit.block.BlockFace.DOWN,
+                    org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.EAST, org.bukkit.block.BlockFace.WEST})
+                if (b.getRelative(f).getType() == Material.REDSTONE_LAMP) return null;
+            return Bukkit.createBlockData("minecraft:quartz_slab[type=" + (t.getHalf() == org.bukkit.block.data.Bisected.Half.TOP ? "top" : "bottom") + "]");
+        }
         String key = b.getType().getKey().getKey();
         String to = SWAP.get(key);
         if (to == null) return null;
@@ -124,16 +136,15 @@ public final class MapStyle {
 
     /** Swap the blocks and save every old block for undo. Returns how many changed. */
     public int apply(World w) throws IOException {
-        if (applied()) throw new IOException("already applied: undo it first");
         List<Change> plan = plan(w);
-        StringBuilder sb = new StringBuilder("# BlockBet casino restyle: x y z old-block new-block (for /bbstation restyle undo)\n");
+        StringBuilder sb = new StringBuilder(applied() ? "" : "# BlockBet casino restyle: x y z old-block new-block (for /bbstation restyle undo)\n");
         for (Change c : plan) {
             Block b = c.block;
             sb.append(b.getX()).append(' ').append(b.getY()).append(' ').append(b.getZ()).append(' ')
               .append(b.getBlockData().getAsString()).append(' ').append(c.to.getAsString()).append('\n');
         }
         plugin.getDataFolder().mkdirs();
-        Files.writeString(backup.toPath(), sb.toString(), StandardCharsets.UTF_8);
+        Files.writeString(backup.toPath(), sb.toString(), StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         for (Change c : plan) c.block.setBlockData(c.to, false);
         return plan.size();
     }
@@ -164,7 +175,9 @@ public final class MapStyle {
     public int undo(World w) throws IOException {
         if (!applied()) throw new IOException("nothing to undo");
         int n = 0;
-        for (String line : Files.readAllLines(backup.toPath(), StandardCharsets.UTF_8)) {
+        List<String> lines = new ArrayList<>(Files.readAllLines(backup.toPath(), StandardCharsets.UTF_8));
+        java.util.Collections.reverse(lines);   // newest first, so a block changed by two applies ends up as it began
+        for (String line : lines) {
             if (line.isBlank() || line.startsWith("#")) continue;
             String[] f = line.split(" ");
             if (f.length != 5) continue;

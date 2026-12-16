@@ -103,10 +103,12 @@ run `/bbstation rebuild all`.
 ## White-and-gold restyle (optional, one command)
 
 `/bbstation restyle preview` lists what would change; `/bbstation restyle apply` swaps the casino building's blocks
-(x 238-346, z 148-228): sandstone to quartz (chiseled sandstone to gold), birch and spruce to dark oak, rough stone
+(x 236-348, z 146-230): sandstone and end stone to quartz (chiseled sandstone to gold), birch, spruce and jungle wood to dark oak,
+diorite to polished diorite, iron trapdoor ledges to quartz slabs (the grilles in front of the ceiling lamps stay), rough stone
 inside the walls to polished andesite, and red carpet down the open aisles of the ground floor's main hall. Stations,
 the roof's own blocks and the land around are left alone. Every change is saved in `plugins/BlockBet/restyle-backup.txt`;
 `/bbstation restyle undo` puts the old blocks back (except any that were changed again since).
+Running apply again after a plugin update only adds the new swaps; undo reverts every apply, newest first.
 
 ## Map repair (lamps, doors, trapdoors)
 
