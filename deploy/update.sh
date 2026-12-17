@@ -25,7 +25,9 @@ main() {
   echo "Deploying $(sudo -u blockbet git log -1 --format='%h %s')"
   (cd backend && sudo -u blockbet npm ci --omit=dev --no-audit --no-fund --loglevel=error)
   (cd plugin && sudo -u blockbet ./mvnw -q -B package)
+  (cd donate-plugin && sudo -u blockbet ./mvnw -q -B package)
   install -o blockbet -g blockbet -m 644 plugin/target/BlockBet.jar /opt/mc/plugins/BlockBet.jar
+  install -o blockbet -g blockbet -m 644 donate-plugin/target/BlockBetDonate.jar /opt/mc/plugins/BlockBetDonate.jar
   systemctl restart blockbet-backend
   echo "Backend restarted. Restarting Minecraft (players are kicked for ~30 seconds)..."
   systemctl restart blockbet-mc

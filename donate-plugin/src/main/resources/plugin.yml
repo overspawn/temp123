@@ -1,0 +1,11 @@
+name: BlockBetDonate
+version: ${project.version}
+main: club.blockbet.donate.DonatePlugin
+api-version: '26.4'
+description: Donate paid coins to BlockBet with a one-use code from the donation bot on Telegram
+# Uses BlockBet's backend connection (api-url and plugin-key in plugins/BlockBet/config.yml).
+depend: [BlockBet]
+commands:
+  donate:
+    description: Donate paid coins to BlockBet with a code from the donation bot on Telegram
+    usage: /donate <code> <amount>

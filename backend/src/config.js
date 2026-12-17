@@ -136,6 +136,15 @@ export const config = {
     dailyMax: num('TIP_DAILY_MAX', 100_000),               // 1,000 coins per sender per 24 h
     minAccountAgeMs: num('TIP_MIN_ACCOUNT_AGE_H', 24) * 3_600_000,  // since accepting the terms
   },
+  // Donations to the server (src/donate.js). The donation bot on Telegram (DONATE_BOT_TOKEN, a different bot from
+  // TELEGRAM_BOT_TOKEN; off unless set) hands out one-use codes; /donate <code> <amount> in game burns that many
+  // paid coins. Donated coins are gone: nothing is paid out. Amounts in units, per code.
+  donations: {
+    botToken: env.DONATE_BOT_TOKEN ?? '',
+    min: num('DONATE_MIN', 100),                           // 1 coin
+    max: num('DONATE_MAX', 1_000_000),                     // 10,000 coins
+    codeTtlMs: num('DONATE_CODE_TTL_MIN', 30) * 60_000,
+  },
 
   depositXpub: env.DEPOSIT_XPUB ?? '',
   rpcUrl: env.RPC_URL ?? '',

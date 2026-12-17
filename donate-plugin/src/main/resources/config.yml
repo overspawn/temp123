@@ -1,0 +1,6 @@
+# The donation bot on Telegram, shown to players who type /donate without a code.
+# Its @username (e.g. "@BlockBetDonateBot"), which becomes a clickable t.me link. Blank: just "the donation bot on Telegram".
+telegram-bot: ""
+
+# The backend connection is BlockBet's own: api-url and plugin-key in plugins/BlockBet/config.yml.
+# Amounts, limits and every rule are the backend's (DONATE_MIN, DONATE_MAX, DONATE_CODE_TTL_MIN).

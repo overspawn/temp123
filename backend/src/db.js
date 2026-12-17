@@ -37,12 +37,13 @@ export function openDb(path = ':memory:') {
     -- Append-only record of every balance change.
     --   deposit: verified on-chain ETH   bet/win: games   bonus: daily reward / rakeback
     --   refund: a jackpot nobody else joined   staff: scripts/staff.js resetting a staff account to its staff coins
+    --   donation: paid coins a player burned with a one-use code from the donation bot (src/donate.js); always negative
     -- There is intentionally NO withdrawal, transfer or manual-adjustment kind (staff only ever touches the
     -- accounts listed in STAFF_UUIDS, and leaves them holding promo coins only).
     CREATE TABLE IF NOT EXISTS ledger (
       id INTEGER PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id),
-      kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund','tip','staff')),
+      kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund','tip','staff','donation')),
       amount INTEGER NOT NULL,
       ref TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -240,6 +241,21 @@ export function openDb(path = ':memory:') {
     );
     CREATE INDEX IF NOT EXISTS tips_from ON tips(from_user, created_ms);
 
+    -- One-use donation codes from the donation bot on Telegram (src/donate.js, src/donatebot.js). A code burns exactly
+    -- its amount of paid coins, once, before it expires; nothing is paid out to anyone. chat_id: the Telegram chat that
+    -- asked for the code and gets the thank-you. user_id/used_ms: who used it and when; notified_ms: thank-you sent.
+    CREATE TABLE IF NOT EXISTS donation_codes (
+      code TEXT PRIMARY KEY,
+      amount INTEGER NOT NULL CHECK (amount > 0),
+      chat_id TEXT NOT NULL,
+      created_ms INTEGER NOT NULL,
+      expires_ms INTEGER NOT NULL,
+      used_ms INTEGER,
+      user_id INTEGER REFERENCES users(id),
+      notified_ms INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS donation_codes_chat ON donation_codes(chat_id);
+
     -- House reserve: the owners' starting capital and any later adjustments (scripts/reserve.js).
     -- Append-only; key UNIQUE makes every entry apply exactly once. Deposits, balances and open bets
     -- are not copied here: src/reserve.js derives the rest from the ledger.
@@ -299,15 +315,15 @@ function migrate(db) {
   if (!lb.has('bj_mult')) db.exec('ALTER TABLE livebj_rounds ADD COLUMN bj_mult REAL NOT NULL DEFAULT 2.2');
   if (!jp.has('station')) db.exec("ALTER TABLE jackpot_rounds ADD COLUMN station TEXT NOT NULL DEFAULT 'menu'");
 
-  // Older ledgers lack the tip/staff kinds and the promo column. SQLite cannot change a CHECK, so rebuild.
+  // Older ledgers lack the tip/staff/donation kinds and the promo column. SQLite cannot change a CHECK, so rebuild.
   const ledgerSql = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'ledger'").get().sql;
-  if (!ledgerSql.includes("'staff'")) {
+  if (!ledgerSql.includes("'donation'")) {
     const hasPromo = ledgerSql.includes('promo');
     db.exec(`BEGIN;
       CREATE TABLE ledger_new (
         id INTEGER PRIMARY KEY,
         user_id INTEGER NOT NULL REFERENCES users(id),
-        kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund','tip','staff')),
+        kind TEXT NOT NULL CHECK (kind IN ('deposit','bet','win','bonus','refund','tip','staff','donation')),
         amount INTEGER NOT NULL,
         ref TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),

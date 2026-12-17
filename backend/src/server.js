@@ -29,11 +29,14 @@ import { resetOne } from './staff.js';
 import * as CR from './games/crates.js';
 import { tumble, BUY_COST } from './games/tumble.js';
 import { isStaff } from './ledger.js';
+import { donate, checkDonation } from './donate.js';
+import { startDonateBot } from './donatebot.js';
 
 // Every route the API has. There is deliberately no withdraw, cash-out, sell or "set balance" route,
 // no route can create coins, and every /admin route is read-only (GET). The one way coins move between
 // players is POST /tip: paid coins only, with limits (src/tips.js). POST /staff/join only ever resets a current staff
-// account (src/staffList.js) to its promo staff coins, and does nothing for anyone else.
+// account (src/staffList.js) to its promo staff coins, and does nothing for anyone else. POST /donate only ever burns
+// the player's own paid coins with a one-use code from the donation bot (src/donate.js): nobody receives anything.
 // test/no-withdrawal.test.js enforces all of this.
 const fresh = (db, u) => db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
 
@@ -54,6 +57,9 @@ export const HANDLERS = {
   },
   'GET /balance': (db, u) => ({ balance: u.balance, promo: u.promo_balance, paid: L.paidBalance(u), tipLock: u.tip_lock, tippable: L.tippable(u) }),
   'POST /tip': (db, u, b) => tip(db, u.id, b.to, b.amount),
+  // Donations: check first (changes nothing), then burn after the player confirms. Amount in units.
+  'GET /donate/check': (db, u, b, q) => checkDonation(db, u.id, q.get('code'), Number(q.get('amount'))),
+  'POST /donate': (db, u, b) => donate(db, u.id, b.code, b.amount),
   // A player joined. Staff (admins) are put back to their staff coins every time; for anyone else it does nothing.
   'POST /staff/join': (db, u) => (isStaff(u) ? { staff: true, ...resetOne(db, config, u.mc_uuid) } : { staff: false }),
   'GET /fair': (db, u) => ({ serverSeedHash: hashSeed(u.server_seed), clientSeed: u.client_seed, nonce: u.nonce }),
@@ -218,5 +224,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (rs.start + rs.adjustments <= 0) console.warn('No house reserve recorded (RESERVE_START): paid-coin bets are refused until the reserve covers them');
   console.log(`reserve: total ${rs.total}, owed ${rs.liabilities}, available ${rs.available} (units)`);
   startTelegram(db);
+  startDonateBot(db);
   createApp(db).listen(config.port, config.host, () => console.log(`BlockBet API on ${config.host}:${config.port}`));
 }

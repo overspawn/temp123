@@ -105,6 +105,9 @@ WATCHER_START_BLOCK=$START_BLOCK
 # TELEGRAM_BOT_TOKEN=
 # TELEGRAM_ADMIN_IDS=
 # TELEGRAM_STAFF_CHAT=
+# Donation bot on Telegram (donate-plugin/README.md): a different bot from the one above. Players ask it for a
+# one-use /donate code; donated coins are burned, nothing is paid out.
+# DONATE_BOT_TOKEN=
 EOF
   umask 022
   ok "saved $ENV_FILE (only root can read it). Watching deposits from block $START_BLOCK."
@@ -141,8 +144,10 @@ done
 
 say "Building the BlockBet plugin"
 (cd "$REPO/plugin" && sudo -u blockbet ./mvnw -q -B package)
+(cd "$REPO/donate-plugin" && sudo -u blockbet ./mvnw -q -B package)
 install -o blockbet -g blockbet -m 644 "$REPO/plugin/target/BlockBet.jar" "$MC/plugins/BlockBet.jar"
-ok "BlockBet.jar installed"
+install -o blockbet -g blockbet -m 644 "$REPO/donate-plugin/target/BlockBetDonate.jar" "$MC/plugins/BlockBetDonate.jar"
+ok "BlockBet.jar and BlockBetDonate.jar installed"
 
 if [ ! -f "$MC/eula.txt" ] || ! grep -q 'eula=true' "$MC/eula.txt"; then
   echo

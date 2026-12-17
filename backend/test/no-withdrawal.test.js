@@ -35,7 +35,7 @@ test('admin functions never write to the database', () => {
 
 test('balances only change through deposits, games and rule-based bonuses', () => {
   // Every place in the code that adds to a balance must be one of the known, rule-based paths.
-  const files = ['ledger.js', 'games/crash.js', 'games/mines.js', 'games/jackpot.js', 'games/roulette.js', 'games/coinflip.js', 'games/plinko.js', 'games/table.js', 'server.js', 'watcher.js', 'admin.js', 'leaderboard.js', 'testcoins.js', 'tips.js', 'promo.js', 'staff.js', 'games/crates.js', 'games/livebj.js'];
+  const files = ['ledger.js', 'games/crash.js', 'games/mines.js', 'games/jackpot.js', 'games/roulette.js', 'games/coinflip.js', 'games/plinko.js', 'games/table.js', 'server.js', 'watcher.js', 'admin.js', 'leaderboard.js', 'testcoins.js', 'tips.js', 'promo.js', 'staff.js', 'games/crates.js', 'games/livebj.js', 'donate.js', 'donatebot.js'];
   // Table games: settleTableBet pays a finished bet by the game's rules; refundTableBet returns an unanswered coinflip challenge.
   const allowed = ['creditDeposit', 'placeBet', 'settleRound', 'claimDaily', 'claimRakeback', 'settleJackpotRound', 'settleTableBet', 'refundTableBet', 'grantTestCoins', 'credit', 'tip', 'resetOne'];
   for (const f of files) {
@@ -51,11 +51,25 @@ test('balances only change through deposits, games and rule-based bonuses', () =
   }
 });
 
-test('ledger only allows deposit, bet, win, bonus, refund, tip and staff (staff resets, scripts/staff.js only)', () => {
+test('ledger only allows deposit, bet, win, bonus, refund, tip, staff (staff resets, scripts/staff.js only) and donation', () => {
   const db = openDb();
   const u = L.getOrCreateUser(db, 'x');
   for (const kind of ['withdrawal', 'transfer', 'sell', 'adjustment', 'admin'])
     assert.throws(() => db.prepare('INSERT INTO ledger (user_id,kind,amount) VALUES (?,?,1)').run(u.id, kind));
+});
+
+test('donations only burn the player\'s own paid coins; the donation bot never touches balances', () => {
+  const code = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');   // code only
+  const d = code('donate.js');
+  // one balance change: a subtraction from the donor; one ledger row: kind donation, promo 0, negative amount
+  assert.deepEqual(d.match(/UPDATE users SET[^']*/g), ['UPDATE users SET balance = balance - ?, tip_lock = MIN(tip_lock, balance - promo_balance - ?) WHERE id = ?']);
+  assert.deepEqual(d.match(/INSERT INTO ledger[^;]*/g), ["INSERT INTO ledger (user_id,kind,amount,ref,promo) VALUES (?, 'donation', ?, ?, 0)\").run(u.id, -amount, 'donation:' + row.code)"]);
+  assert.doesNotMatch(d, /promo_balance\s*=|balance\s*\+|fetch\(|https?:/);
+  const bot = code('donatebot.js');
+  assert.doesNotMatch(bot, /\b(INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER)\b|balance|ledger|db\.prepare/);
+  assert.match(bot, /api\.telegram\.org/);
+  // the in-game routes: a read-only check and the burn, both for the calling player only
+  assert.deepEqual(ROUTES.filter((r) => /donat/i.test(r)), ['GET /donate/check', 'POST /donate']);
 });
 
 test('API listens on localhost only by default', () => {
